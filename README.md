@@ -356,3 +356,4 @@ Dynamic OTP only: `crypto.randomInt` codes, hashed, 10 min expiry, max 5 wrong t
 ### Shared cloud database (Oct 4, 2026)
 - The app now runs on **MongoDB Atlas** (cluster `smart-ebag`, database `smart_ebag`), set through `MONGO_URI` in `backend/.env` (never committed or zipped). Local data was copied with `node backend/src/scripts/copyDatabase.js <sourceUri> <targetUri>` (replaces target collections, keeps indexes).
 - Atlas **Network Access** must allow every machine that connects (currently the owner's IP; add `0.0.0.0/0` for the team demo and remove it afterwards). Rotate the database password after the demo.
+"# SmartBag" 
