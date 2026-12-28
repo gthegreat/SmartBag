@@ -7,6 +7,7 @@ import { startSession } from './rfid.service.js';
 import { getIO } from '../sockets/index.js';
 import { getOrCreateWallet } from './wallet.service.js';
 import ApiError from '../utils/ApiError.js';
+import { getPublicAppUrl } from '../utils/networkAddress.js';
 
 /**
  * Single place where a shopping session finishes. Marks it, frees the bag
@@ -89,14 +90,15 @@ export const createPairing = async (device, { force = false } = {}) => {
     { status: 'expired' }
   );
 
-  const token = crypto.randomBytes(24).toString('base64url');
+  // Short (64-bit, one-time, 2-minute) token keeps the QR small enough for a 0.96" OLED.
+  const token = crypto.randomBytes(8).toString('base64url');
   const expiresAt = new Date(Date.now() + PAIRING_TTL_MS);
   await PairingToken.create({ token, deviceId: device.deviceId, expiresAt });
 
   device.status = 'pairing';
   await device.save({ validateBeforeSave: false });
 
-  const base = (process.env.PUBLIC_APP_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
+  const base = getPublicAppUrl();
   return {
     token,
     expiresAt,

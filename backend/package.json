@@ -1,7 +1,7 @@
 {
-  "name": "smartclip-backend",
+  "name": "smart-ebag-backend",
   "version": "1.0.0",
-  "description": "SmartClip - IoT Autonomous Shopping Backend",
+  "description": "Smart E-Bag - IoT Autonomous Shopping Backend",
   "type": "module",
   "main": "src/server.js",
   "scripts": {
@@ -24,12 +24,14 @@
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.9.13",
+    "pdfkit": "^0.20.2",
+    "razorpay": "^2.9.8",
     "socket.io": "^4.7.5",
     "validator": "^13.12.0",
     "winston": "^3.13.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.0",
-    "eslint": "^8.57.0"
+    "eslint": "^8.57.0",
+    "nodemon": "^3.1.0"
   }
 }

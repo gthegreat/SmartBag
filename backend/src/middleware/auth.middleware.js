@@ -51,35 +51,3 @@ export const authorize = (...roles) => {
     next();
   };
 };
-
-// Middleware for routes that optionally accept authenticated users (e.g., guest views vs logged-in views)
-export const optionalAuth = asyncHandler(async (req, res, next) => {
-  let token;
-
-  // Attempt to extract the token from cookies or Authorization header
-  if (req.cookies && req.cookies.accessToken) {
-    token = req.cookies.accessToken;
-  } else if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-    token = req.headers.authorization.split(' ')[1];
-  }
-
-  // If no token is found, set req.user to null and proceed (guest mode)
-  if (!token) {
-    req.user = null;
-    return next();
-  }
-
-  try {
-    // Verify the token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('-password');
-    
-    // Set req.user if the user is found and active, otherwise null
-    req.user = user && user.isActive ? user : null;
-  } catch (error) {
-    // Ignore token verification errors for optional auth, just set user to null
-    req.user = null;
-  }
-
-  next();
-});

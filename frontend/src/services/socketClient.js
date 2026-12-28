@@ -6,7 +6,7 @@ let socket;
 
 export const connectSocket = () => {
   if (socket?.connected) return socket;
-  socket = io('/', { withCredentials: true, autoConnect: true });
+  socket = io(import.meta.env.VITE_SOCKET_URL || '/', { withCredentials: true, autoConnect: true });
   return socket;
 };
 

@@ -25,7 +25,7 @@ const startServer = async () => {
   }, 5 * 60 * 1000);
 
   httpServer.listen(PORT, () => {
-    logger.info(`SmartClip API listening on port ${PORT} [${process.env.NODE_ENV}]`);
+    logger.info(`Smart E-Bag API listening on port ${PORT} [${process.env.NODE_ENV}]`);
   });
 };
 

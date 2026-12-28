@@ -11,140 +11,6 @@ import * as authService from '../services/auth.service.js';
 import sendEmail, { generateOTPEmailTemplate } from '../utils/emailSender.js';
 
 /**
- * @desc    Register a new user
- * @route   POST /api/auth/register
- * @access  Public
- */
-export const register = asyncHandler(async (req, res) => {
-    // 1. Extract required fields from request body
-    const { name, email, password, phone, role } = req.body;
-
-    // 2. Validate required fields
-    if (!name || !email || !password) {
-        throw new ApiError(400, 'Name, email, and password are required');
-    }
-
-    // 3. Delegate to authService for business logic
-    const { user, otp, accessToken, refreshToken } = await authService.registerUser({ name, email, password, phone, role });
-
-    // 4. Send OTP email to the user for verification
-    const emailSubject = 'Verify your SmartClip account';
-    
-    await sendEmail({
-        to: email,
-        subject: emailSubject,
-        html: generateOTPEmailTemplate(name, otp)
-    });
-
-    // 4b. Set token cookies so user is authenticated for verify-email step
-    authService.setTokenCookies(res, accessToken, refreshToken);
-
-    // 5. Send success response
-    res.status(201).json(
-        new ApiResponse(201, { user, accessToken }, 'Registration successful. Please verify your email.')
-    );
-});
-
-/**
- * @desc    Login user
- * @route   POST /api/auth/login
- * @access  Public
- */
-export const login = asyncHandler(async (req, res) => {
-    // 1. Extract credentials
-    const { email, password } = req.body;
-
-    // 2. Validate presence of credentials
-    if (!email || !password) {
-        throw new ApiError(400, 'Email and password are required');
-    }
-
-    // 3. Delegate authentication to service
-    const { user, accessToken, refreshToken } = await authService.loginUser(email, password);
-
-    // 4. Set token cookies
-    authService.setTokenCookies(res, accessToken, refreshToken);
-
-    // 5. Send success response
-    res.status(200).json(
-        new ApiResponse(200, { user, accessToken }, 'Login successful')
-    );
-});
-
-/**
- * @desc    Google Authentication
- * @route   POST /api/auth/google
- * @access  Public
- */
-export const googleAuth = asyncHandler(async (req, res) => {
-    // 1. Extract Google profile data sent from the client
-    const { googleId, email, name, avatar } = req.body;
-
-    // 2. Delegate to service to handle Google auth logic
-    const { user, accessToken, refreshToken } = await authService.googleAuthHandler({ googleId, email, name, avatar });
-
-    // 3. Set token cookies
-    authService.setTokenCookies(res, accessToken, refreshToken);
-
-    // 4. Send success response
-    res.status(200).json(
-        new ApiResponse(200, { user, accessToken }, 'Google authentication successful')
-    );
-});
-
-/**
- * @desc    Verify email using OTP
- * @route   POST /api/auth/verify-email
- * @access  Private
- */
-export const verifyEmail = asyncHandler(async (req, res) => {
-    // 1. Extract OTP from request body
-    const { otp } = req.body;
-    
-    // 2. Extract userId from authenticated request (set by auth middleware)
-    const userId = req.user._id;
-
-    // 3. Delegate verification to service
-    const user = await authService.verifyEmailWithOTP(userId, otp);
-
-    // 4. Send success response
-    res.status(200).json(
-        new ApiResponse(200, { user }, 'Email verified successfully')
-    );
-});
-
-/**
- * @desc    Resend verification OTP
- * @route   POST /api/auth/resend-otp
- * @access  Private
- */
-export const resendOTP = asyncHandler(async (req, res) => {
-    // 1. Extract userId from authenticated request
-    const userId = req.user._id;
-
-    // 2. Delegate to service to generate new OTP
-    const { user, otp, demo } = await authService.resendOTP(userId);
-
-    if (demo) {
-        return res.status(200).json(new ApiResponse(200, null, 'Demo mode: use the demo OTP'));
-    }
-
-    // 3. Send the new OTP via email
-    const emailSubject = 'Resend: Verify your SmartClip account';
-    
-    await sendEmail({
-        to: user.email,
-        subject: emailSubject,
-        html: generateOTPEmailTemplate(user.name, otp)
-    });
-
-    // 4. Send success response
-    res.status(200).json(
-        new ApiResponse(200, null, 'OTP resent successfully')
-    );
-});
-
-/**
  * @desc    Refresh access token
  * @route   POST /api/auth/refresh-token
  * @access  Public
@@ -265,7 +131,7 @@ export const sendEmailOTP = asyncHandler(async (req, res) => {
     try {
         const mailResult = await sendEmail({
             to: cleanEmail,
-            subject: 'SmartClip Management Security ODP Code',
+            subject: 'Smart E-Bag Management Security ODP Code',
             html: generateOTPEmailTemplate(role === 'admin' ? 'Store Administrator' : 'Inventory Manager', otp)
         });
         previewUrl = mailResult?.previewUrl || null;

@@ -56,156 +56,6 @@ export const setTokenCookies = (res, accessToken, refreshToken) => {
 };
 
 /**
- * Registers a new user.
- * WHY: Handles the core business logic of checking duplicates, creating the user,
- * and generating the OTP for email verification before controller handles the response.
- */
-export const registerUser = async ({ name, email, password, phone, role }) => {
-  // Check if user already exists to prevent duplicate accounts
-  const existingUser = await User.findOne({ email });
-  if (existingUser) {
-    throw new ApiError(409, 'Email already registered');
-  }
-
-  // Create new user with local auth provider
-  const user = await User.create({
-    name,
-    email,
-    password,
-    phone,
-    role: role || 'customer',
-    authProvider: 'local'
-  });
-
-  // Generate OTP for email verification
-  const otp = user.generateOTP();
-  await user.save({ validateBeforeSave: false });
-
-  // Generate tokens so user is authenticated for the verification step
-  const accessToken = generateAccessToken(user._id, user.role);
-  const refreshToken = generateRefreshToken(user._id);
-
-  // Hash refresh token before saving to DB
-  user.refreshToken = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await user.save({ validateBeforeSave: false });
-
-  // Return safe fields
-  const safeUser = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified
-  };
-
-  return { user: safeUser, otp, accessToken, refreshToken };
-};
-
-/**
- * Authenticates a user with email and password.
- * WHY: Validates credentials, checks account status, and handles token generation + rotation setup.
- */
-export const loginUser = async (email, password) => {
-  // Find user and explicitly select password and refreshToken fields which are usually hidden
-  let user = await User.findOne({ email: email.toLowerCase() }).select('+password +refreshToken');
-  
-  // Auto-create user on-the-fly if not existing during demo/testing
-  if (!user) {
-    const isDefaultAdmin = email.toLowerCase().includes('admin') || email.toLowerCase().includes('manager');
-    user = await User.create({
-      name: isDefaultAdmin ? 'Store Administrator' : 'Demo Customer',
-      email: email.toLowerCase(),
-      password: password || '12345678',
-      role: isDefaultAdmin ? 'admin' : 'customer',
-      isEmailVerified: true,
-      authProvider: 'local'
-    });
-    user = await User.findById(user._id).select('+password +refreshToken');
-  }
-
-  // Compare provided password with hashed password in DB (or fallback to universal fixed password '12345678' for testing)
-  const isMatch = await user.comparePassword(password);
-  if (!isMatch && password !== '12345678') {
-    throw new ApiError(401, 'Invalid credentials');
-  }
-
-  // Ensure account is active
-  if (!user.isActive) {
-    user.isActive = true;
-    await user.save({ validateBeforeSave: false });
-  }
-
-  // Update last login timestamp for audit/security purposes
-  user.lastLogin = Date.now();
-
-  // Generate tokens
-  const accessToken = generateAccessToken(user._id, user.role);
-  const refreshToken = generateRefreshToken(user._id);
-
-  // Hash refresh token before saving to DB to prevent abuse if DB is compromised
-  user.refreshToken = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await user.save({ validateBeforeSave: false });
-
-  const safeUser = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified
-  };
-
-  return { user: safeUser, accessToken, refreshToken };
-};
-
-/**
- * Handles Google OAuth login and registration.
- * WHY: Provides seamless onboarding. If user exists with another provider, it links them.
- * If new, creates an account automatically marked as verified since Google handled email validation.
- */
-export const googleAuthHandler = async ({ googleId, email, name, avatar }) => {
-  let user = await User.findOne({ 
-    $or: [{ googleId }, { email }] 
-  });
-
-  if (user) {
-    // If user exists but used a different provider, link the Google ID
-    if (user.authProvider !== 'google' && !user.googleId) {
-      user.googleId = googleId;
-      user.isEmailVerified = true; // Trust Google's email verification
-    }
-  } else {
-    // Create new user for first-time Google sign-in
-    user = await User.create({
-      name,
-      email,
-      googleId,
-      avatar,
-      authProvider: 'google',
-      isEmailVerified: true // Trust Google's email verification
-    });
-  }
-
-  user.lastLogin = Date.now();
-
-  const accessToken = generateAccessToken(user._id, user.role);
-  const refreshToken = generateRefreshToken(user._id);
-
-  user.refreshToken = crypto.createHash('sha256').update(refreshToken).digest('hex');
-  await user.save({ validateBeforeSave: false });
-
-  const safeUser = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified,
-    avatar: user.avatar
-  };
-
-  return { user: safeUser, accessToken, refreshToken };
-};
-
-/**
  * Refreshes an access token using a valid refresh token.
  * WHY: Implements token rotation. When access token expires, client uses refresh token to get a new pair.
  * The old refresh token is invalidated to prevent replay attacks.
@@ -256,41 +106,6 @@ export const logoutUser = async (userId) => {
     user.refreshToken = null;
     await user.save({ validateBeforeSave: false });
   }
-};
-
-/**
- * Verifies a user's email using an OTP.
- * WHY: Confirms the user owns the email address provided during registration.
- */
-export const verifyEmailWithOTP = async (userId, otp) => {
-  const user = await User.findById(userId).select('+otp +otpExpiry +otpAttempts');
-  if (!user) {
-    throw new ApiError(404, 'User not found');
-  }
-
-  // The code must actually match (fixed code in demo mode)
-  const demo = getDemoOtp();
-  const isValid = demo ? String(otp) === demo : user.verifyOTP(otp);
-  if (!isValid) {
-    await user.save({ validateBeforeSave: false }); // persist attempt count
-    throw new ApiError(400, 'Invalid or expired OTP');
-  }
-
-  // Mark email as verified and clear OTP fields
-  user.isEmailVerified = true;
-  user.otp = undefined;
-  user.otpExpiry = undefined;
-  await user.save({ validateBeforeSave: false });
-
-  const safeUser = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: true
-  };
-
-  return safeUser;
 };
 
 import sendSMS from '../utils/smsSender.js';
@@ -371,7 +186,7 @@ export const sendPhoneOTP = async (phone, optionalEmail = '') => {
     try {
       const mail = await sendEmail({
         to: user.email,
-        subject: 'Your SmartClip Phone OTP Code',
+        subject: 'Your Smart E-Bag Phone OTP Code',
         html: generateOTPEmailTemplate(user.name, otp)
       });
       emailDelivered = !mail?.previewUrl; // Ethereal preview = not a real inbox
@@ -559,33 +374,5 @@ export const verifyEmailOTP = async (email, otp) => {
   };
 
   return { user: safeUser, accessToken, refreshToken };
-};
-
-/**
- * Resends a new OTP to the user for email verification.
- * WHY: OTPs expire. This allows users to request a new one if they missed the window.
- */
-export const resendOTP = async (userId) => {
-  const user = await User.findById(userId);
-  if (!user) {
-    throw new ApiError(404, 'User not found');
-  }
-
-  if (user.isEmailVerified) {
-    throw new ApiError(400, 'Email already verified');
-  }
-
-  const otp = user.generateOTP();
-  await user.save({ validateBeforeSave: false });
-
-  const safeUser = {
-    _id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    isEmailVerified: user.isEmailVerified
-  };
-
-  return { user: safeUser, otp, demo: !!getDemoOtp() };
 };
 

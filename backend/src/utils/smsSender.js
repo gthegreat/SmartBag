@@ -61,7 +61,7 @@ export default async function sendSMS({ phone, otp }) {
 
       // Fallback to Quick SMS route if DLT approval is pending
       if (!data?.return) {
-        const quickUrl = `https://www.fast2sms.com/dev/bulkV2?authorization=${encodeURIComponent(apiKey)}&route=q&message=${encodeURIComponent(`SmartClip ODP Code: ${otp}`)}&language=english&flash=0&numbers=${cleanPhone}`;
+        const quickUrl = `https://www.fast2sms.com/dev/bulkV2?authorization=${encodeURIComponent(apiKey)}&route=q&message=${encodeURIComponent(`Smart E-Bag ODP Code: ${otp}`)}&language=english&flash=0&numbers=${cleanPhone}`;
         response = await fetch(quickUrl, { method: 'GET', headers: { 'authorization': apiKey } });
         data = await response.json();
       }
@@ -87,7 +87,7 @@ export default async function sendSMS({ phone, otp }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         phone: `+91${cleanPhone}`,
-        message: `Your SmartClip Security ODP Code is: ${otp}`,
+        message: `Your Smart E-Bag Security ODP Code is: ${otp}`,
         key: process.env.TEXTBELT_API_KEY || 'textbelt' // 'textbelt' = free daily quota
       })
     });
@@ -105,7 +105,7 @@ export default async function sendSMS({ phone, otp }) {
       const twilio = (await import('twilio')).default;
       const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
       const message = await client.messages.create({
-        body: `SmartClip Verification Code: ${otp}. Valid for 10 minutes. Do not share.`,
+        body: `Smart E-Bag Verification Code: ${otp}. Valid for 10 minutes. Do not share.`,
         from: process.env.TWILIO_PHONE_NUMBER,
         to: `+91${cleanPhone}`
       });

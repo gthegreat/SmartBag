@@ -9,7 +9,7 @@ import axios from 'axios';
  * backend exactly like the real hardware will: device headers + pairing API.
  * Not linked from the app menu - open /device-sim directly.
  */
-const STORE_KEY = 'smartclip_device_sim';
+const STORE_KEY = 'ebag_device_sim';
 
 const loadSaved = () => {
   try {
@@ -29,6 +29,7 @@ export default function DeviceSimulatorPage() {
   const [error, setError] = useState('');
   const [cart, setCart] = useState({ total: 0, grand: 0, balance: 0, count: 0 });
   const [notice, setNotice] = useState('');
+  const [products, setProducts] = useState([]);
   const [ended, setEnded] = useState(null); // goodbye screen after a session ends
   const requestQrRef = useRef(null);
   const startNextBagRef = useRef(null);
@@ -129,22 +130,38 @@ export default function DeviceSimulatorPage() {
       setTimeout(() => setEnded(null), 5000);
       startNextBagRef.current?.(); // new bag number + new QR right away
     });
-    socket.on('balance_low', (d) => setNotice(`LOW BALANCE: add Rs ${d.needed}`));
+    socket.on('balance_low', (d) => setNotice(`INSUFFICIENT BALANCE: add Rs ${Number(d.needed).toFixed(2)}`));
     return () => socket.disconnect();
   }, [pairing?.token]);
+
+  // Product list for the demo scan buttons (public endpoint)
+  useEffect(() => {
+    axios
+      .get('/api/products', { params: { limit: 100 } })
+      .then((res) => setProducts(res.data?.data?.products || []))
+      .catch(() => {});
+  }, []);
+
+  // Messages on the "OLED" disappear after a few seconds
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(''), 7000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   // Sends a tag read exactly like the real RFID reader will (device headers).
   const scanTag = async (rfidTag) => {
     try {
       await axios.post('/api/rfid/scan', { rfidTag }, { headers });
     } catch (err) {
-      setNotice(err.response?.data?.message || err.message);
+      const msg = err.response?.data?.message || err.message;
+      setNotice(/insufficient/i.test(msg) ? 'INSUFFICIENT BALANCE: item not added' : msg);
     }
   };
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white">
-      <p className="text-xs uppercase tracking-widest text-slate-400 mb-3">SmartClip device simulator</p>
+      <p className="text-xs uppercase tracking-widest text-slate-400 mb-3">Smart E-Bag device simulator</p>
 
       {/* The "OLED" */}
       <div className="w-[320px] rounded-2xl bg-black border-4 border-slate-700 p-5 text-center shadow-2xl">
@@ -159,6 +176,7 @@ export default function DeviceSimulatorPage() {
               <QRCodeSVG value={pairing.qrUrl} size={190} />
             </div>
             <p className="text-xs text-slate-400 mt-2">{deviceId} &middot; refreshes in {secondsLeft}s</p>
+            <p className="text-[10px] text-slate-500 mt-1 break-all">Phone address: {new URL(pairing.qrUrl).origin}</p>
             {ended && (
               <p className="text-emerald-400 text-xs mt-2">
                 {ended.reason === 'checkout_complete'
@@ -175,7 +193,7 @@ export default function DeviceSimulatorPage() {
             <p className="text-white text-3xl font-bold">Rs {cart.grand.toFixed(2)}</p>
             <p className="text-slate-400 text-xs">{cart.count} item(s) incl. tax</p>
             <p className="text-sky-300 text-sm pt-2">Balance: Rs {Number(cart.balance).toFixed(2)}</p>
-            <p className="text-amber-300 text-xs h-4 pt-1 truncate">{notice}</p>
+            <p className={`text-xs min-h-[2rem] pt-1 font-bold ${/insufficient|payment in progress|no active/i.test(notice) ? 'text-red-400' : 'text-amber-300'}`}>{notice}</p>
           </div>
         )}
       </div>
@@ -217,16 +235,19 @@ export default function DeviceSimulatorPage() {
           </button>
         </div>
         {paired && (
-          <div className="grid grid-cols-3 gap-2">
-            {[['Headphones', 'TAG-HEADPHONES-001'], ['Bottle', 'TAG-BOTTLE-002'], ['Watch', 'TAG-WATCH-003']].map(([label, tag]) => (
-              <button
-                key={tag}
-                onClick={() => scanTag(tag)}
-                className="py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-bold"
-              >
-                Scan {label}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+            {products
+              .filter((p) => p.rfidTags?.length)
+              .sort((x, y) => x.price - y.price)
+              .map((p) => (
+                <button
+                  key={p._id}
+                  onClick={() => scanTag(p.rfidTags[0])}
+                  className="py-2 px-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-xs font-bold text-left"
+                >
+                  {p.name} <span className="text-sky-200 font-normal">Rs {p.price}</span>
+                </button>
+              ))}
           </div>
         )}
         {pairing && !paired && (

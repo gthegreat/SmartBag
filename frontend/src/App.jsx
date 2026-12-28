@@ -17,8 +17,6 @@ const OrdersPage = React.lazy(() => import('./pages/OrdersPage'));
 const InventoryPage = React.lazy(() => import('./pages/InventoryPage'));
 const AdminDashboardPage = React.lazy(() => import('./pages/AdminDashboardPage'));
 const LoginPage = React.lazy(() => import('./pages/LoginPage').catch(() => ({ default: () => <div>Login Page Placeholder</div> })));
-const RegisterPage = React.lazy(() => import('./pages/RegisterPage').catch(() => ({ default: () => <div>Register Page Placeholder</div> })));
-const VerifyEmailPage = React.lazy(() => import('./pages/VerifyEmailPage').catch(() => ({ default: () => <div>Verify Email Page Placeholder</div> })));
 const ScanBagPage = React.lazy(() => import('./pages/ScanBagPage'));
 const PairPage = React.lazy(() => import('./pages/PairPage'));
 const DeviceSimulatorPage = React.lazy(() => import('./pages/DeviceSimulatorPage'));
@@ -49,8 +47,6 @@ function App() {
               {/* Auth routes */}
               <Route element={<AuthLayout />}>
                 <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/verify-email" element={<VerifyEmailPage />} />
               </Route>
 
               {/* Bag QR landing (phone) and device screen simulator (no layout) */}

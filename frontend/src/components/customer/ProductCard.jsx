@@ -1,57 +1,39 @@
 import React from 'react';
-import { ShoppingCart } from 'lucide-react';
+import { Package } from 'lucide-react';
+import { inr } from '../../utils/format';
 
+/**
+ * Compact catalogue tile. Items are added to the bag by the RFID reader,
+ * so there is no "add to cart" button here.
+ */
 const ProductCard = ({ product }) => {
-  // Use a placeholder if no image exists
-  const imageUrl = product.images && product.images.length > 0 
-    ? product.images[0].url 
-    : 'https://via.placeholder.com/300x300?text=No+Image';
+  const image = product.images?.[0]?.url;
+  const low = (product.stock ?? 0) > 0 && product.stock < 5;
+  const out = (product.stock ?? 0) <= 0;
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden hover:shadow-md transition-shadow group flex flex-col">
-      {/* Product Image */}
-      <div className="relative aspect-square overflow-hidden bg-gray-100">
-        <img 
-          src={imageUrl} 
-          alt={product.name} 
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-        />
-        {/* Category Badge */}
-        <div className="absolute top-3 left-3">
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/90 text-gray-800 backdrop-blur-sm shadow-sm">
-            {product.category}
-          </span>
-        </div>
+    <div className="card flex flex-col p-3">
+      <div className="mb-2 flex h-[72px] items-center justify-center overflow-hidden rounded-xl bg-slate-100">
+        {image ? (
+          <img src={image} alt={product.name} loading="lazy" className="h-full w-full object-cover" />
+        ) : (
+          <Package className="h-7 w-7 text-slate-300" />
+        )}
       </div>
 
-      {/* Product Info */}
-      <div className="p-5 flex-1 flex flex-col">
-        <div className="flex justify-between items-start mb-2">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 line-clamp-1">{product.name}</h3>
-            <p className="text-sm text-gray-500 mt-1">{product.brand}</p>
-          </div>
-        </div>
-        
-        <p className="text-sm text-gray-600 line-clamp-2 mt-2 mb-4 flex-1">
-          {product.description}
-        </p>
+      <p className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-400">{product.category}</p>
+      <h3 className="line-clamp-1 text-sm font-semibold text-slate-900">{product.name}</h3>
 
-        <div className="flex items-center justify-between mt-auto">
-          <div className="flex flex-col">
-            <span className="text-lg font-bold text-gray-900">₹{product.price.toFixed(2)}</span>
-            {product.compareAtPrice && product.compareAtPrice > product.price && (
-              <span className="text-xs text-gray-400 line-through">₹{product.compareAtPrice.toFixed(2)}</span>
-            )}
-          </div>
-          
-          <button 
-            className="p-2 rounded-full bg-brand-50 text-brand-600 hover:bg-brand-600 hover:text-white transition-colors"
-            title="Add to Cart"
-          >
-            <ShoppingCart className="w-5 h-5" />
-          </button>
+      <div className="mt-1.5 flex items-end justify-between">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-base font-semibold text-slate-900">{inr(product.price).replace('.00', '')}</span>
+          {product.compareAtPrice > product.price && (
+            <span className="text-xs text-slate-400 line-through">{inr(product.compareAtPrice).replace('.00', '')}</span>
+          )}
         </div>
+        <span className={`text-[11px] font-medium ${out ? 'text-red-600' : low ? 'text-amber-600' : 'text-emerald-600'}`}>
+          {out ? 'Out of stock' : low ? 'Few left' : 'In stock'}
+        </span>
       </div>
     </div>
   );

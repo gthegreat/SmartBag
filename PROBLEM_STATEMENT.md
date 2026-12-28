@@ -1,7 +1,7 @@
 # Smart E-Bag - Problem Statement & Work Plan
 
 > Start here. This file explains **what we are building and why**, **what is already done**, and **what the next developer must do**.
-> Deeper references: `HANDOFF.md` (architecture + API table), `HARDWARE_GUIDE.md` (device API contract), `README.md` (module-by-module log), `USER_TESTING_GUIDE.md`.
+> Deeper references: `HANDOFF.md` (architecture + API table), `HARDWARE_GUIDE.md` (device API contract), `README.md` (module-by-module log).
 > Last updated: October 4, 2026
 
 ---
@@ -41,7 +41,7 @@ Every product in the store carries an RFID tag that identifies it.
 3. **Session starts, account is mirrored.** The session is bound to that shopper's login only. The device OLED now shows their **name and wallet balance**.
 4. **Shop.** Dropping an item in the bag makes the RFID reader identify it; it is added to the cart. Taking it out removes it. After every change the OLED shows the **running total (incl. tax) and remaining wallet balance**, and the phone shows the live cart.
 5. **Low balance protection.** If the wallet cannot cover an item, it is refused and the OLED/phone says how much to add.
-6. **End shopping.** The shopper taps **Finish** (or walks through the exit gate). The total is **deducted automatically from the wallet**, an invoice is generated, and the session is **logged out** from the device.
+6. **End shopping.** The shopper chooses **one of two payment options**: **(1) autonomous payment**, the total is deducted automatically from the wallet, or **(2) Razorpay**, pay the bag total directly by UPI / card / net banking without using the wallet. Either way an invoice is generated and the session is **logged out** from the device (or the wallet is charged at the exit gate).
 7. **Return the device.** The shopper leaves the clip-on device at the supermarket (the OLED returns to showing a fresh QR for the next shopper) and walks out - no cashier, no queue.
 
 ### Wallet and payments (important)
@@ -53,6 +53,7 @@ The customer pays from an **in-app wallet**. The wallet is topped up through a *
 The owner has **one login** and one dashboard to see:
 - **Stock** per product (reduces automatically on each sale; low-stock warning).
 - **Sales, profit and loss** (revenue, cost of goods, payroll, expenses, net profit or loss, best sellers).
+- **All orders**: every purchase (customer, bag, items, payment method) with a PDF invoice per order. Customers see only their own orders.
 - **Live store**: which bags are active right now, and security alarms if someone leaves the store with unpaid items.
 
 There are exactly **two logins**: **Customer** and **Shop Owner**.
@@ -72,7 +73,7 @@ Stack: Node.js + Express + MongoDB + Socket.io (backend), React + Vite + Tailwin
 | Session mirrors account to device (name + wallet balance pushed live over Socket.io) | Done |
 | RFID scan -> add/remove item, running total with 5% tax, wallet balance, **low-balance block** (HTTP 402) | Done |
 | Live cart on phone with voice feedback; wallet balance shown | Done |
-| Wallet, simulated top-up, ledger; checkout deducts wallet atomically, creates order + invoice, reduces stock | Done |
+| **PDF invoice download**; Wallet, **Razorpay top-up (test mode)**, **two checkout options (wallet or Razorpay)**, ledger; checkout deducts wallet atomically, creates order + invoice, reduces stock | Done |
 | Exit-gate check with security alarm to the owner on insufficient funds | Done (simulated button) |
 | Idle sessions (30 min) auto-abandoned | Done |
 | **Session logout**: after payment the shopper is logged off the device, the bag is freed and a new QR is shown for the next shopper (`session_ended` event, `GET /api/devices/state`) | Done (simulator); firmware pending |
@@ -80,7 +81,7 @@ Stack: Node.js + Express + MongoDB + Socket.io (backend), React + Vite + Tailwin
 | Shop owner dashboard: stock, **real** sales/profit/loss from orders, live store | Done |
 | `/device-sim` page that acts like the OLED so everything can be tested **without hardware** | Done |
 
-Run it: see `README.md` / `USER_TESTING_GUIDE.md`. Quick version: MongoDB running; `cd backend && npm run dev` (port 5000); `cd frontend && npm run dev` (**port 5173 only**, HTTPS with a self-signed certificate so phone cameras work). Create a test bag: `node backend/src/scripts/createDevice.js BAG-101`, then open `/device-sim`.
+Run it: see `README.md`. Quick version: MongoDB running; `cd backend && npm run dev` (port 5000); `cd frontend && npm run dev` (**port 5173 only**, HTTPS with a self-signed certificate so phone cameras work). Create a test bag: `node backend/src/scripts/createDevice.js BAG-101`, then open `/device-sim`.
 
 ---
 
@@ -88,7 +89,8 @@ Run it: see `README.md` / `USER_TESTING_GUIDE.md`. Quick version: MongoDB runnin
 
 Listed in the order we recommend. "Must" items are required for the real demo.
 
-### A. Payment gateway (Must)
+### A. Payment gateway - DONE in TEST mode (Oct 4, 2026); live mode remaining
+Razorpay checkout, server-side signature verification, idempotent wallet credit and a webhook backup are built and tested (see `README.md`, "Razorpay payment gateway"). **Remaining:** register the webhook in the Razorpay dashboard (needs a public URL), refunds, and for real money: Razorpay KYC + live keys. Original requirements for reference:
 Replace the simulated wallet top-up with a real gateway (Razorpay recommended - UPI, cards, net banking, test mode available).
 - Backend: create-order endpoint (amount -> gateway order), **webhook** + signature verification that credits the wallet only after the gateway confirms payment, idempotency so a retried webhook never credits twice, a transaction record for each top-up.
 - Frontend: replace `PaymentGatewayModal.jsx` (currently a mock) with the gateway checkout; show success/failure; refresh wallet.
@@ -99,7 +101,7 @@ Replace the simulated wallet top-up with a real gateway (Razorpay recommended - 
 ### B. Real OTP delivery (Must for the live demo)
 Today `DEMO_OTP=123456` in `backend/.env` makes every login accept a fixed code and sends nothing.
 - For the real demo: **delete `DEMO_OTP`** and configure delivery - SMS (`TWOFACTOR_API_KEY`, or Fast2SMS/Twilio keys) and/or Gmail SMTP (`SMTP_USER`, `SMTP_PASS`). The real OTP logic (hashed, 10-minute expiry, 5 attempts, 30 s resend cooldown) is already in place; it just needs a delivery channel.
-- Then also remove the temporary dev quick-login (`DEV_LOGIN`, `devLoginByPhone`, the dashed button in `LoginPage.jsx`) and the legacy fixed password `12345678`.
+- Then also remove the temporary dev quick-login (`DEV_LOGIN`, `devLoginByPhone`, the dashed button in `LoginPage.jsx`).
 
 ### C. ESP32 firmware (Must)
 Write the device firmware. The full API contract (endpoints, headers, payloads, error codes, timings) is in `HARDWARE_GUIDE.md`. In short the firmware must:
@@ -140,8 +142,7 @@ Native mobile app or PWA install, multiple stores/gates, SMS/e-mail receipts, PD
 |---|---|---|
 | Fixed OTP `123456` for all logins | `DEMO_OTP` in `backend/.env`; `getDemoOtp()` in `auth.service.js` | Delete the env line |
 | Phone quick-login without OTP | `DEV_LOGIN=true`; `devLoginByPhone`; dashed button in `LoginPage.jsx` | See `README.md` "Temporary dev login" |
-| Legacy password `12345678` | `auth.service.js` | Delete |
-| Simulated payment gateway / wallet top-up | `PaymentGatewayModal.jsx`, `wallet.service.js` | Replace per section 5A |
+| ~~Simulated payment gateway~~ | replaced by Razorpay (test keys `rzp_test_...` in `backend/.env`) | Swap to live keys after KYC |
 | Simulated exit gate button, simulated scan buttons | `SmartBagPage.jsx`, `/api/rfid/simulate-scan` | Replace with real hardware |
 | `PUBLIC_APP_URL` set to a laptop IP | `backend/.env` | Set to the real site URL (it is what the QR encodes) |
 

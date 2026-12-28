@@ -1,32 +1,98 @@
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
 import { Product } from './models/Product.model.js';
+import mongoose from 'mongoose';
+import { extraProducts } from './data/extraProducts.js';
 
 dotenv.config();
 
-const img = (id) => [{ url: `https://images.unsplash.com/${id}?auto=format&fit=crop&w=800&q=80` }];
-const g = (name, category, brand, price, mrp, stock, tag, desc, photo) => ({
-  name, description: desc, category, brand, price, compareAtPrice: mrp,
-  costPrice: Math.round(price * 0.78), images: img(photo), stock, isPublished: true, rfidTags: [tag],
-});
-
 const sampleProducts = [
-  g('Fresh Bananas (1 dozen)', 'Fruits & Veg', 'Farm Fresh', 60, 72, 80, 'TAG-BANANA-001', 'Ripe, naturally sweet bananas, sourced daily from local farms.', 'photo-1571771894821-ce9b6c11b08e'),
-  g('Red Apples (1 kg)', 'Fruits & Veg', 'Kashmir Orchards', 180, 220, 60, 'TAG-APPLE-002', 'Crisp, juicy red apples picked at peak freshness.', 'photo-1560806887-1e4cd0b6cbd6'),
-  g('Full Cream Milk (1 L)', 'Dairy', 'Nandini', 68, 72, 120, 'TAG-MILK-003', 'Pasteurised full cream milk, rich and fresh.', 'photo-1563636619-e9143da7973b'),
-  g('Farm Eggs (12 pack)', 'Dairy', 'Happy Hens', 96, 110, 90, 'TAG-EGGS-004', 'Protein-rich farm eggs, packed fresh.', 'photo-1582722872445-44dc5f7e3c8f'),
-  g('Whole Wheat Bread', 'Bakery', 'Daily Bake', 45, 50, 70, 'TAG-BREAD-005', 'Soft, freshly baked whole wheat loaf.', 'photo-1509440159596-0249088772ff'),
-  g('Basmati Rice (5 kg)', 'Staples', 'India Gate', 620, 720, 40, 'TAG-RICE-006', 'Long-grain aged basmati rice with a rich aroma.', 'photo-1586201375761-83865001e31c'),
-  g('Toor Dal (1 kg)', 'Staples', 'Tata Sampann', 165, 190, 55, 'TAG-DAL-007', 'Unpolished, protein-rich toor dal.', 'photo-1515543904379-3d757afe72e4'),
-  g('Orange Juice (1 L)', 'Beverages', 'Real', 120, 140, 65, 'TAG-JUICE-008', 'Refreshing 100% orange juice, no added sugar.', 'photo-1600271886742-f049cd451bba'),
+  {
+    name: 'Wireless Smart Headphones',
+    description: 'Active noise-canceling over-ear headphones with 30-hour battery life and spatial audio.',
+    category: 'Electronics',
+    brand: 'Sony',
+    price: 4999.00,
+    compareAtPrice: 6999.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80' }],
+    stock: 15,
+    isPublished: true,
+    rfidTags: ['TAG-HEADPHONES-001', 'TAG-12345']
+  },
+  {
+    name: 'Organic Stainless Water Bottle',
+    description: '1 Litre double-wall vacuum insulated stainless steel water bottle. Keeps drinks cold for 24 hours.',
+    category: 'Home & Kitchen',
+    brand: 'Hydro',
+    price: 799.00,
+    compareAtPrice: 1199.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80' }],
+    stock: 50,
+    isPublished: true,
+    rfidTags: ['TAG-BOTTLE-002']
+  },
+  {
+    name: 'Smart Fitness Tracker Watch',
+    description: 'Waterproof AMOLED smartwatch with continuous heart rate, SpO2, and sleep tracking.',
+    category: 'Electronics',
+    brand: 'FitTech',
+    price: 2499.00,
+    compareAtPrice: 3499.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80' }],
+    stock: 25,
+    isPublished: true,
+    rfidTags: ['TAG-WATCH-003']
+  },
+  {
+    name: 'Ergonomic Wireless Mouse',
+    description: 'Precision Bluetooth wireless mouse with customizable buttons and ultra-fast scrolling.',
+    category: 'Electronics',
+    brand: 'Logi',
+    price: 1299.00,
+    compareAtPrice: 1799.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=800&q=80' }],
+    stock: 30,
+    isPublished: true,
+    rfidTags: ['TAG-MOUSE-004']
+  },
+  {
+    name: 'Portable Bluetooth Speaker',
+    description: '360-degree immersive sound speaker with IPX7 waterproof rating and deep bass.',
+    category: 'Electronics',
+    brand: 'JBL',
+    price: 3499.00,
+    compareAtPrice: 4499.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=800&q=80' }],
+    stock: 20,
+    isPublished: true,
+    rfidTags: ['TAG-SPEAKER-005']
+  },
+  {
+    name: 'Smart RFID Leather Backpack',
+    description: 'Water-resistant laptop backpack with RFID-blocking security pocket and USB charging port.',
+    category: 'Fashion & Accessories',
+    brand: 'TravelMax',
+    price: 4299.00,
+    compareAtPrice: 5499.00,
+    images: [{ url: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80' }],
+    stock: 18,
+    isPublished: true,
+    rfidTags: ['TAG-BAG-006']
+  }
 ];
 
 const seedDB = async () => {
   try {
     await connectDB();
+    
+    // Clear existing products
     await Product.deleteMany({});
-    const created = await Product.insertMany(sampleProducts);
-    console.log(`Seeded ${created.length} grocery products with RFID tags into MongoDB.`);
+    console.log('Cleared existing products.');
+
+    // Insert sample products
+    const createdProducts = await Product.insertMany([...sampleProducts, ...extraProducts]);
+    console.log(`Successfully seeded ${createdProducts.length} sample products with INR prices into MongoDB!`);
+    
     process.exit(0);
   } catch (error) {
     console.error('Seeding error:', error);

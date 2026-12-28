@@ -85,9 +85,14 @@ Ledger of every wallet movement (top-ups, purchases, refunds).
 | wallet | ObjectId -> wallets | |
 | type | enum | `topup`, `purchase`, `refund` |
 | amount | Number | |
-| paymentMethod | enum | `card`, `upi`, `netbanking`, `wallet_internal`, `mock_gateway` |
+| paymentMethod | enum | `card`, `upi`, `netbanking`, `wallet_internal`, `mock_gateway`, `razorpay` |
 | status | enum | `pending`, `completed` (default), `failed` |
 | description | String | |
+| session | ObjectId -> shoppingsessions | set on direct Razorpay checkout payments |
+| order | ObjectId -> orders | set once the order for that payment was created (idempotency) |
+| gateway | String | `razorpay` for gateway payments (top-ups and direct bag payments) |
+| gatewayOrderId | String | Razorpay order id (indexed, sparse) |
+| gatewayPaymentId | String | Razorpay payment id, **unique sparse**: one payment can credit the wallet only once |
 | referenceId | String | `TXN-<9 digits>` (random, not guaranteed unique) |
 
 ### 3.4 `products`
@@ -141,6 +146,7 @@ One shopper using one bag from scan to checkout. This is the **session** the pro
 | status | enum | `active`, `completed` (paid), `abandoned` (logged off, idle, reset, empty exit) |
 | items | [{product, rfidTag, addedAt}] | cart. One entry per scanned tag; scanning the same tag again removes it |
 | totalAmount | Number | sum of product prices, recomputed on every save (pre-save hook). Excludes tax |
+| paymentLockedUntil | Date | cart frozen until this time while a Razorpay payment is open (RFID scans get 409) |
 
 Lifecycle: created on QR scan -> `active` -> ends through **one function** (`endSession` in `device.service.js`) which sets the status, sets `devices.status='idle'`, expires pending QRs and emits the `session_ended` socket event. Ends on: checkout, empty exit, shopper log-off, 30 min idle, bag reset.
 
@@ -180,8 +186,9 @@ Printable tax invoice, one per order.
 | **Show QR on the bag** | `pairingtokens` (expire old pending, create new), `devices.status='pairing'` |
 | **Phone scans QR** | `pairingtokens` (claim atomically), `shoppingsessions` (create `active`), `devices.status='in-use'`, `wallets` (read balance to push to the device) |
 | **RFID scan** | `products` (find by `rfidTags`), `wallets` (balance check, 402 if short), `shoppingsessions.items` (add/remove) |
-| **Checkout** | `wallets` (deduct), `transactions` (`purchase`), `orders`, `invoices`, `products.stock` (-1 each), then `endSession` (`shoppingsessions.status='completed'`, `devices.status='idle'`) |
-| **Top-up (gateway, planned)** | `transactions` (`topup`, `pending` -> `completed` only after a verified gateway webhook), `wallets.balance` |
+| **Checkout, option 1 (wallet)** | `wallets` (deduct), `transactions` (`purchase`), then the shared finalize step: `orders`, `invoices`, `products.stock` (-1 each), `endSession` (`shoppingsessions.status='completed'`, `devices.status='idle'`) |
+| **Checkout, option 2 (Razorpay)** | `transactions` (`purchase`, `pending`, linked to the session), `shoppingsessions.paymentLockedUntil`; after a verified payment: transaction `completed`, then the same finalize step. Wallet is not touched |
+| **Top-up (Razorpay)** | `transactions` (`topup`, `pending` on order creation -> `completed` after a verified signature or webhook), `wallets.balance` (`$inc`) |
 | **Owner dashboard** | `orders` aggregation (revenue, COGS via `products.costPrice`, top sellers), `products` (stock), `shoppingsessions` (live bags) |
 
 ## 5. Realtime (Socket.io) - not stored, but part of the contract
@@ -195,14 +202,14 @@ Rooms: `session:<sessionId>` (cart + session events), `pair:<token>` (QR scanned
 | 2 | **Checkout is not all-or-nothing**: wallet is debited first, then order/invoice/stock are written | If a later step fails the customer is charged with no order | Wrap in a MongoDB transaction (needs a replica set) |
 | 3 | **Money stored as floating-point rupees** | Rounding errors accumulate | Store integer **paise** (or Decimal128) |
 | 4 | **No unique "one active session" rule** | Race: two scans could create two `active` sessions for one bag or one user | Partial unique indexes: `{bagId:1}` and `{user:1}` where `status:'active'` |
-| 5 | **`transactions` has no gateway fields** | Cannot reconcile or prevent double-credit of a payment | Add `gateway`, `gatewayOrderId`, `gatewayPaymentId`, `signature`; **unique sparse index on `gatewayPaymentId`** for idempotency |
+| 5 | ~~`transactions` has no gateway fields~~ **Fixed Oct 4, 2026** | `gateway`, `gatewayOrderId`, `gatewayPaymentId` (unique sparse) added; top-ups go pending -> completed only after verification | Done |
 | 6 | `transactions.referenceId`, `orderNumber`, `invoiceNumber` are random numbers | Collisions are possible | Use a counter/sequence or ULID |
 | 7 | Order has no reference to its session; `rfidTag` can belong to several products | Hard to audit; a duplicated tag gives the wrong product | Add `order.session`; make `rfidTags` globally unique (separate `rfidtags` collection: `tag` unique -> product) |
 | 8 | Wallet default balance is 10000 | Free money in production | Default 0 |
 | 9 | Payroll and expenses exist only in the browser (not in the DB) | Lost on refresh; profit report is incomplete | New `expenses` and `employees`/`payroll` collections |
 | 10 | No `stores` collection | Cannot support more than one store/gate | Add `stores` and reference it from `devices`, `products`, `orders` |
 | 11 | Stock can drop below zero concurrently; no stock-movement history | Overselling; no audit trail | Atomic `$inc` with `stock >= 1` condition; add `stockmovements` |
-| 12 | `employee` role and the 12345678 fallback password still exist | Dead / insecure code | Remove |
+| 12 | `employee` role still exists | Dead code | Remove (the 12345678 password was removed Dec 24) |
 
 ## 7. Using the same database from the web app and the mobile app
 

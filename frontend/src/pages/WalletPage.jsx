@@ -1,225 +1,232 @@
 import React, { useState, useEffect } from 'react';
-import { walletService } from '../services/walletService';
-import { Wallet, PlusCircle, ArrowUpRight, ArrowDownLeft, RefreshCw, Loader2, CreditCard, ShieldCheck } from 'lucide-react';
-import PaymentGatewayModal from '../components/common/PaymentGatewayModal';
+import { Wallet, ArrowUpRight, ArrowDownLeft, RefreshCw, Loader2, ShieldCheck, ChevronDown, ChevronUp, Receipt, CreditCard } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { walletService } from '../services/walletService';
+import { useAuth } from '../context/AuthContext';
+import { loadRazorpay, testModePrefill } from '../utils/loadRazorpay';
+import { inr, shortDate } from '../utils/format';
+
+const PRESETS = [100, 200, 500, 1000];
+const PREVIEW_COUNT = 4;
+
+// Short, readable line for each ledger entry
+const describe = (tx) => {
+  const online = tx.paymentMethod === 'razorpay';
+  if (tx.type === 'topup') {
+    if (/welcome/i.test(tx.description || '')) return 'Welcome bonus';
+    return online ? 'Added via Razorpay' : 'Money added';
+  }
+  if (tx.type === 'refund') return 'Refund';
+  return online ? 'Bag paid online (Razorpay)' : 'Bag payment from wallet';
+};
 
 const WalletPage = () => {
   const [wallet, setWallet] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [topUpAmount, setTopUpAmount] = useState('');
-  const [isGatewayOpen, setIsGatewayOpen] = useState(false);
-  const [activeTopUpVal, setActiveTopUpVal] = useState(500);
+  const [paying, setPaying] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const { user } = useAuth() || {};
 
   const fetchWalletData = async () => {
     try {
       setLoading(true);
-      const [walletData, txData] = await Promise.all([
-        walletService.getWallet(),
-        walletService.getTransactions()
-      ]);
+      const [walletData, txData] = await Promise.all([walletService.getWallet(), walletService.getTransactions()]);
       setWallet(walletData);
-      setTransactions(txData || []);
+      // Pending payments that never completed are not real activity
+      setTransactions((txData || []).filter((t) => t.status !== 'pending'));
     } catch (err) {
-      toast.error('Failed to load wallet information');
+      toast.error('Could not load your wallet');
     } finally {
       setLoading(false);
     }
-
   };
 
   useEffect(() => {
     fetchWalletData();
   }, []);
 
-  const openGateway = (val) => {
+  const addMoney = async (val) => {
     const amount = Number(val || topUpAmount);
-    if (!amount || amount <= 0) {
-      toast.error('Please enter a valid amount');
+    if (!amount || amount < 10) {
+      toast.error('Enter an amount of at least ₹10');
       return;
     }
-    setActiveTopUpVal(amount);
-    setIsGatewayOpen(true);
-  };
-
-  const handleGatewaySuccess = async ({ amount }) => {
+    setPaying(true);
     try {
-      await walletService.topUp(amount);
-      toast.success(`Successfully added ₹${amount.toFixed(2)} to your Smart Wallet!`);
-      setTopUpAmount('');
-      fetchWalletData();
+      if (!(await loadRazorpay())) throw new Error('Could not load the payment window. Check your internet connection.');
+      const order = await walletService.createTopUpOrder(amount);
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: 'Smart E-Bag',
+        description: 'Add money to wallet',
+        prefill: {
+          name: user?.name,
+          contact: user?.phone,
+          email: user?.email?.startsWith('phone_') ? '' : user?.email,
+          ...testModePrefill(order.keyId),
+        },
+        theme: { color: '#0f766e' },
+        // Payment finished in the popup: the SERVER verifies it before crediting the wallet
+        handler: async (response) => {
+          try {
+            const res = await walletService.verifyTopUp(response);
+            toast.success(res?.credited === false ? 'Payment already processed' : `${inr(amount)} added to your wallet`);
+            setTopUpAmount('');
+            fetchWalletData();
+          } catch (err) {
+            toast.error(err.message || 'Could not confirm the payment');
+          } finally {
+            setPaying(false);
+          }
+        },
+        modal: { ondismiss: () => setPaying(false) },
+      });
+      rzp.on('payment.failed', (r) => {
+        toast.error(r?.error?.description || 'Payment failed');
+        setPaying(false);
+      });
+      rzp.open();
     } catch (err) {
-      toast.error(err.message || 'Top-up failed');
+      toast.error(err.message || 'Could not start the payment');
+      setPaying(false);
     }
   };
 
   if (loading && !wallet) {
     return (
-      <div className="flex justify-center items-center py-20">
-        <Loader2 className="w-10 h-10 text-brand-600 animate-spin" />
+      <div className="flex items-center justify-center py-24">
+        <Loader2 className="h-8 w-8 animate-spin text-brand-600" />
       </div>
     );
   }
 
+  const visible = showAll ? transactions : transactions.slice(0, PREVIEW_COUNT);
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      {/* Title */}
-      <div className="flex justify-between items-center">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h1 className="text-3xl font-extrabold text-gray-900">Digital Smart Wallet</h1>
-            <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center space-x-1">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Direct Bank Gateway</span>
-            </span>
-          </div>
-          <p className="text-gray-500 mt-1 text-sm">Manage balance for real-time autonomous exit gate checkouts</p>
-        </div>
-        <button
-          onClick={fetchWalletData}
-          className="p-2.5 text-gray-500 hover:text-brand-600 hover:bg-gray-100 rounded-xl transition-colors"
-          title="Refresh Balance"
-        >
-          <RefreshCw className="w-5 h-5" />
-        </button>
-      </div>
-
-      {/* Balance & Top Up Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Balance Card */}
-        <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-emerald-900 text-white p-6 rounded-3xl shadow-xl relative overflow-hidden flex flex-col justify-between h-56 border border-indigo-800/40">
-          <div className="flex justify-between items-start z-10">
-            <div>
-              <p className="text-emerald-300 text-xs font-bold uppercase tracking-wider">Available Wallet Balance</p>
-              <h2 className="text-4xl font-black mt-2 tracking-tight">₹{wallet?.balance?.toFixed(2) || '10,000.00'}</h2>
-            </div>
-            <div className="bg-white/10 p-3 rounded-2xl backdrop-blur-md border border-white/20">
-              <Wallet className="w-7 h-7 text-emerald-400" />
-            </div>
-          </div>
-          
-          <div className="z-10 flex justify-between items-end border-t border-white/10 pt-4">
-            <div>
-              <p className="text-[11px] text-slate-300">Account Currency</p>
-              <p className="text-sm font-bold text-white">INR (₹)</p>
-            </div>
-            <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs px-3 py-1 rounded-full font-bold">
-              Instant Geofence Billing
-            </span>
-          </div>
-
-          <div className="absolute -right-8 -bottom-8 w-40 h-40 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-        </div>
-
-        {/* Direct Bank Account / Gateway Top Up Card */}
-        <div className="md:col-span-2 glass-card p-6 rounded-3xl shadow-sm border border-gray-200 flex flex-col justify-between">
+    <div className="mx-auto max-w-lg space-y-4">
+      {/* Balance */}
+      <div className="relative overflow-hidden rounded-2xl bg-slate-900 p-5 text-white shadow-card">
+        <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-brand-500/20" />
+        <div className="relative flex items-start justify-between">
           <div>
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-gray-900 flex items-center space-x-2">
-                <PlusCircle className="w-5 h-5 text-emerald-600" />
-                <span>Add Funds via Free Bank Payment Gateway</span>
-              </h3>
-              <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg">UPI / NetBanking / Cards</span>
-            </div>
-            <p className="text-xs text-gray-500 mt-1">Directly deduct money from your bank account to top up your Smart Bag wallet</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Wallet balance</p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight">{inr(wallet?.balance)}</p>
           </div>
+          <button
+            onClick={fetchWalletData}
+            className="rounded-lg bg-white/10 p-2 text-slate-200 hover:bg-white/20"
+            aria-label="Refresh balance"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+        <p className="relative mt-3 flex items-center gap-1.5 text-xs text-slate-400">
+          <Wallet className="h-3.5 w-3.5" />
+          Used for payments at your bag
+        </p>
+      </div>
 
-          {/* Quick preset buttons */}
-          <div className="grid grid-cols-4 gap-3 my-4">
-            {[500, 1000, 2000, 5000].map((preset) => (
-              <button
-                key={preset}
-                onClick={() => openGateway(preset)}
-                className="py-3 px-3 bg-white hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-300 border border-gray-200 rounded-2xl text-xs font-black text-gray-800 transition-all text-center shadow-xs"
-              >
-                +₹{preset}
-              </button>
-            ))}
-          </div>
+      {/* Add money */}
+      <div className="card p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-900">Add money</h2>
+          <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500">
+            <ShieldCheck className="h-3.5 w-3.5 text-brand-600" />
+            Secured by Razorpay
+          </span>
+        </div>
 
-          {/* Custom amount form */}
-          <div className="flex space-x-3">
-            <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 font-bold text-sm">
-                ₹
-              </div>
-              <input
-                type="number"
-                min="1"
-                placeholder="Enter custom amount..."
-                value={topUpAmount}
-                onChange={(e) => setTopUpAmount(e.target.value)}
-                className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-2xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm font-bold bg-white"
-              />
-            </div>
+        <div className="mt-3 grid grid-cols-4 gap-2">
+          {PRESETS.map((p) => (
             <button
-              onClick={() => openGateway()}
-              disabled={!topUpAmount}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-2xl font-extrabold text-sm transition-all disabled:opacity-50 flex items-center space-x-2 shadow-md shadow-emerald-600/20"
+              key={p}
+              onClick={() => addMoney(p)}
+              disabled={paying}
+              className="rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:border-brand-400 hover:bg-brand-50 disabled:opacity-50"
             >
-              <CreditCard className="w-4 h-4" />
-              <span>Pay via Gateway</span>
+              ₹{p}
             </button>
+          ))}
+        </div>
+
+        <div className="mt-3 flex gap-2">
+          <div className="relative flex-1">
+            <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-semibold text-slate-400">₹</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="10"
+              placeholder="Other amount"
+              value={topUpAmount}
+              onChange={(e) => setTopUpAmount(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white py-3 pl-8 pr-3 text-sm font-medium outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+            />
           </div>
+          <button onClick={() => addMoney()} disabled={!topUpAmount || paying} className="btn-primary px-5">
+            {paying ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Add'}
+          </button>
         </div>
       </div>
 
-      {/* Transaction History */}
-      <div className="glass-card rounded-3xl shadow-sm border border-gray-200 overflow-hidden">
-        <div className="p-6 border-b border-gray-200 flex justify-between items-center">
-          <h3 className="text-lg font-extrabold text-gray-900">Wallet Statement & Transaction History</h3>
-          <span className="text-xs font-bold text-slate-500">{transactions.length} total entries</span>
+      {/* Activity */}
+      <div className="card overflow-hidden">
+        <div className="flex items-center justify-between px-4 pt-4">
+          <h2 className="text-base font-semibold text-slate-900">Recent activity</h2>
+          {transactions.length > 0 && <span className="text-xs text-slate-500">{transactions.length} total</span>}
         </div>
 
         {transactions.length === 0 ? (
-          <div className="p-12 text-center text-gray-500">
-            <CreditCard className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-            <p className="text-base font-bold text-slate-800">No transaction records found</p>
-            <p className="text-xs text-slate-400 mt-1">Top up your wallet via Bank Gateway or perform autonomous RFID checkouts.</p>
+          <div className="px-4 py-8 text-center">
+            <Receipt className="mx-auto h-8 w-8 text-slate-300" />
+            <p className="mt-2 text-sm font-medium text-slate-700">No activity yet</p>
+            <p className="text-xs text-slate-500">Add money or shop with your bag to see it here.</p>
           </div>
         ) : (
-          <ul className="divide-y divide-gray-100">
-            {transactions.map((tx) => {
-              const isTopUp = tx.type === 'topup';
-              return (
-                <li key={tx._id} className="p-4 sm:p-5 flex items-center justify-between hover:bg-slate-50/80 transition-colors">
-                  <div className="flex items-center space-x-4">
-                    <div className={`p-3 rounded-2xl ${isTopUp ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
-                      {isTopUp ? <ArrowDownLeft className="w-5 h-5" /> : <ArrowUpRight className="w-5 h-5" />}
-                    </div>
-                    <div>
-                      <h4 className="font-bold text-gray-900 text-sm">{tx.description || (isTopUp ? 'Direct Bank Gateway Deposit' : 'Smart Bag Exit Gate Purchase')}</h4>
-                      <p className="text-xs text-slate-400 font-mono mt-0.5">{tx.referenceId} • {new Date(tx.createdAt).toLocaleString()}</p>
-                    </div>
-                  </div>
-
-                  <div className="text-right">
-                    <p className={`font-black text-sm ${isTopUp ? 'text-emerald-600' : 'text-gray-900'}`}>
-                      {isTopUp ? '+' : '-'}₹{tx.amount?.toFixed(2)}
-                    </p>
-                    <span className="inline-block text-[10px] uppercase tracking-wider font-extrabold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 mt-1 border border-slate-200">
-                      {tx.status}
+          <>
+            <ul className={`mt-2 divide-y divide-slate-100 ${showAll ? 'max-h-[42dvh] overflow-y-auto' : ''}`}>
+              {visible.map((tx) => {
+                const credit = tx.type === 'topup' || tx.type === 'refund';
+                const online = tx.type === 'purchase' && tx.paymentMethod === 'razorpay'; // wallet not touched
+                return (
+                  <li key={tx._id} className="flex items-center gap-3 px-4 py-3">
+                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${credit ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-600'}`}>
+                      {online ? <CreditCard className="h-4 w-4" /> : credit ? <ArrowDownLeft className="h-4 w-4" /> : <ArrowUpRight className="h-4 w-4" />}
                     </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-slate-900">{describe(tx)}</p>
+                      <p className="text-xs text-slate-500">{shortDate(tx.createdAt)}</p>
+                    </div>
+                    <p className={`text-sm font-semibold ${credit ? 'text-emerald-600' : online ? 'text-slate-400' : 'text-slate-900'}`}>
+                      {online ? '' : credit ? '+' : '-'}
+                      {inr(tx.amount)}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+            {transactions.length > PREVIEW_COUNT && (
+              <button
+                onClick={() => setShowAll((v) => !v)}
+                className="flex w-full items-center justify-center gap-1 border-t border-slate-100 py-3 text-sm font-medium text-brand-700 hover:bg-slate-50"
+              >
+                {showAll ? (
+                  <>Show less <ChevronUp className="h-4 w-4" /></>
+                ) : (
+                  <>Show all <ChevronDown className="h-4 w-4" /></>
+                )}
+              </button>
+            )}
+          </>
         )}
       </div>
-
-      {/* Free Direct Payment Gateway Simulation Modal */}
-      <PaymentGatewayModal
-        isOpen={isGatewayOpen}
-        onClose={() => setIsGatewayOpen(false)}
-        amount={activeTopUpVal}
-        onSuccess={handleGatewaySuccess}
-        title="Smart Wallet Direct Bank Gateway"
-      />
     </div>
   );
 };
 
 export default WalletPage;
-

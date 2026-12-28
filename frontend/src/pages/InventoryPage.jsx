@@ -6,6 +6,7 @@ import AddProductModal from '../components/admin/AddProductModal';
 import toast from 'react-hot-toast';
 import { adminService } from '../services/adminService';
 import AdminDashboardPage from './AdminDashboardPage';
+import AllOrdersTab from '../components/admin/AllOrdersTab';
 
 /**
  * InventoryPage Component
@@ -15,7 +16,7 @@ import AdminDashboardPage from './AdminDashboardPage';
  */
 const InventoryPage = () => {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('inventory'); // 'inventory', 'financials' or 'live'
+  const [activeTab, setActiveTab] = useState('inventory'); // 'inventory', 'financials', 'orders' or 'live'
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -42,7 +43,7 @@ const InventoryPage = () => {
   // Fetch products catalog
   const { data, isLoading, isRefetching, refetch } = useQuery({
     queryKey: ['inventory-products', { search: searchTerm, category: categoryFilter }],
-    queryFn: () => getProducts({ search: searchTerm, category: categoryFilter }),
+    queryFn: () => getProducts({ search: searchTerm, category: categoryFilter, limit: 200 }),
   });
 
   const products = data?.products || [];
@@ -152,46 +153,45 @@ const InventoryPage = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
+    <div className="mx-auto max-w-7xl space-y-3 sm:space-y-8">
       
       {/* Header Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
-            <h1 className="text-3xl font-extrabold text-slate-900">Inventory & Financial Management</h1>
-            <span className="bg-indigo-100 text-indigo-800 text-xs font-extrabold px-3 py-1 rounded-full uppercase flex items-center space-x-1 border border-indigo-200">
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">Shop dashboard</h1>
+            <span className="hidden sm:flex bg-brand-50 text-brand-700 text-xs font-semibold px-3 py-1 rounded-full uppercase items-center space-x-1 border border-brand-200">
               <Package className="w-3.5 h-3.5" />
               <span>Manager POV</span>
             </span>
           </div>
-          <p className="text-slate-500 mt-1 text-sm">
-            Manage stock levels, physical RFID tag pairing, and track monthly sales, profit & employee salaries
+          <p className="mt-1 hidden text-sm text-slate-500 sm:block">
+            <span className="hidden sm:inline">Manage stock levels, physical RFID tag pairing, and track monthly sales, profit & employee salaries</span>
           </p>
         </div>
 
-        <div className="flex items-center space-x-3">
-          {activeTab === 'live' ? null : activeTab === 'inventory' ? (
+        <div className={`${activeTab === 'live' || activeTab === 'orders' ? 'hidden ' : ''}flex w-full items-center gap-2 sm:w-auto`}>
+          {activeTab === 'live' || activeTab === 'orders' ? null : activeTab === 'inventory' ? (
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all flex items-center space-x-2"
+              className="btn-primary flex-1 sm:flex-none"
             >
               <Plus className="w-4 h-4" />
-              <Radio className="w-4 h-4 text-emerald-300 animate-pulse" />
-              <span>Add Product (Manual RFID Scanner)</span>
+              <span>Add product</span>
             </button>
           ) : (
             <button
               onClick={exportFinancialReport}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all flex items-center space-x-2"
+              className="btn-primary flex-1 sm:flex-none"
             >
               <Download className="w-4 h-4" />
-              <span>Export Monthly Report (CSV)</span>
+              <span>Export report (CSV)</span>
             </button>
           )}
 
           <button
             onClick={() => refetch()}
-            className="p-2.5 text-slate-500 hover:text-brand-600 hover:bg-white rounded-xl transition-colors border border-slate-200 bg-white/80"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white p-3 text-slate-500 transition-colors hover:text-brand-600"
             title="Refresh View"
           >
             <RefreshCw className={`w-5 h-5 ${isRefetching ? 'animate-spin text-brand-600' : ''}`} />
@@ -200,77 +200,87 @@ const InventoryPage = () => {
       </div>
 
       {/* Main Mode Navigation Tabs */}
-      <div className="flex bg-slate-200/60 p-1.5 rounded-2xl max-w-2xl border border-slate-300/40">
+      <div className="grid grid-cols-2 gap-1 rounded-2xl border border-slate-200 bg-white/70 p-1 sm:flex sm:max-w-2xl">
         <button
           type="button"
           onClick={() => setActiveTab('inventory')}
-          className={`flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs transition-all flex items-center justify-center space-x-2 ${
-            activeTab === 'inventory' ? 'bg-white text-brand-700 shadow-md' : 'text-slate-600 hover:text-slate-900'
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-colors sm:flex-1 sm:px-4 ${
+            activeTab === 'inventory' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <Package className="w-4 h-4" />
-          <span>📦 Stock & RFID Catalog</span>
+          <Package className="h-4 w-4 shrink-0" />
+          <span>Stock & RFID</span>
         </button>
-
         <button
           type="button"
           onClick={() => setActiveTab('financials')}
-          className={`flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs transition-all flex items-center justify-center space-x-2 ${
-            activeTab === 'financials' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-colors sm:flex-1 sm:px-4 ${
+            activeTab === 'financials' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <TrendingUp className="w-4 h-4" />
-          <span>📊 Sales, Profit & Loss</span>
+          <TrendingUp className="h-4 w-4 shrink-0" />
+          <span>Sales & profit</span>
         </button>
-
+        <button
+          type="button"
+          onClick={() => setActiveTab('orders')}
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-colors sm:flex-1 sm:px-4 ${
+            activeTab === 'orders' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <FileText className="h-4 w-4 shrink-0" />
+          <span>All orders</span>
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab('live')}
-          className={`flex-1 py-2.5 px-4 rounded-xl font-extrabold text-xs transition-all flex items-center justify-center space-x-2 ${
-            activeTab === 'live' ? 'bg-purple-600 text-white shadow-md' : 'text-slate-600 hover:text-slate-900'
+          className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-xs font-semibold transition-colors sm:flex-1 sm:px-4 ${
+            activeTab === 'live' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          <Zap className="w-4 h-4" />
-          <span>🛡️ Live Store</span>
+          <Zap className="h-4 w-4 shrink-0" />
+          <span>Live store</span>
         </button>
       </div>
 
       {activeTab === 'live' ? (
-        <AdminDashboardPage />
+        <AdminDashboardPage embedded />
+      ) : activeTab === 'orders' ? (
+        <AllOrdersTab />
       ) : activeTab === 'inventory' ? (
         /* TAB 1: STOCK & RFID CATALOG */
         <>
           {/* Metrics Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
+          <div className="grid grid-cols-3 gap-2 sm:gap-6">
+            <div className="glass-card p-3 sm:p-6 rounded-2xl flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Total Products Stock</p>
-                <h3 className="text-3xl font-extrabold text-slate-900 mt-1">{totalStockCount}</h3>
-                <p className="text-xs text-slate-400 mt-1">{products.length} distinct item catalog types</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">Total stock</p>
+                <h3 className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">{totalStockCount}</h3>
+                <p className="mt-1 hidden text-xs text-slate-400 sm:block">{products.length} product types</p>
               </div>
-              <div className="bg-blue-100 text-blue-600 p-3.5 rounded-2xl">
+              <div className="hidden rounded-2xl bg-brand-50 p-3.5 text-brand-600 sm:block">
                 <Package className="w-7 h-7" />
               </div>
             </div>
 
-            <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
+            <div className="glass-card p-3 sm:p-6 rounded-2xl flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Low Stock Items</p>
-                <h3 className="text-3xl font-extrabold text-amber-600 mt-1">{lowStockCount}</h3>
-                <p className="text-xs text-amber-600/80 mt-1 font-semibold">&lt; 5 units remaining in stock</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">Low stock</p>
+                <h3 className="mt-1 text-2xl font-bold text-amber-600 sm:text-3xl">{lowStockCount}</h3>
+                <p className="mt-1 hidden text-xs font-semibold text-amber-600/80 sm:block">Under 5 units left</p>
               </div>
-              <div className="bg-amber-100 text-amber-600 p-3.5 rounded-2xl">
+              <div className="hidden rounded-2xl bg-amber-100 p-3.5 text-amber-600 sm:block">
                 <AlertTriangle className="w-7 h-7" />
               </div>
             </div>
 
-            <div className="glass-card p-6 rounded-2xl flex items-center justify-between">
+            <div className="glass-card p-3 sm:p-6 rounded-2xl flex items-center justify-between">
               <div>
-                <p className="text-xs text-slate-500 font-bold uppercase tracking-wider">Active Tagged RFID Chips</p>
-                <h3 className="text-3xl font-extrabold text-indigo-600 mt-1">{totalRfidTagsCount}</h3>
-                <p className="text-xs text-indigo-600/80 mt-1 font-semibold">Paired 13.56 MHz RFID tags</p>
+                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">RFID tags</p>
+                <h3 className="mt-1 text-2xl font-bold text-brand-600 sm:text-3xl">{totalRfidTagsCount}</h3>
+                <p className="mt-1 hidden text-xs font-semibold text-brand-600/80 sm:block">Paired 13.56 MHz tags</p>
               </div>
-              <div className="bg-indigo-100 text-indigo-600 p-3.5 rounded-2xl">
+              <div className="hidden rounded-2xl bg-brand-50 p-3.5 text-brand-600 sm:block">
                 <Radio className="w-7 h-7 animate-pulse" />
               </div>
             </div>
@@ -435,11 +445,11 @@ const InventoryPage = () => {
         /* TAB 2: MONTHLY PROFITABILITY, SALES & EMPLOYEE SALARIES */
         <div className="space-y-8">
           {/* Executive Financial Summary Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
             
-            <div className="glass-card p-6 rounded-3xl border-l-4 border-emerald-500">
+            <div className="glass-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border-l-4 border-emerald-500">
               <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Sales Revenue (last 30 days)</p>
-              <h3 className="text-3xl font-black text-slate-900 mt-2">₹{grossMonthlySales.toLocaleString('en-IN')}</h3>
+              <h3 className="text-lg sm:text-3xl font-bold text-slate-900 mt-2 whitespace-nowrap">₹{grossMonthlySales.toLocaleString('en-IN')}</h3>
               <p className="text-xs text-emerald-600 font-bold mt-1 flex items-center space-x-1">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>{sales?.orders || 0} orders &middot; {sales?.itemsSold || 0} items sold</span>
@@ -449,32 +459,32 @@ const InventoryPage = () => {
               </p>
             </div>
 
-            <div className="glass-card p-6 rounded-3xl border-l-4 border-indigo-500">
+            <div className="glass-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border-l-4 border-indigo-500">
               <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Employee Payroll (Salaries)</p>
-              <h3 className="text-3xl font-black text-slate-900 mt-2">₹{totalSalaries.toLocaleString('en-IN')}</h3>
+              <h3 className="text-lg sm:text-3xl font-bold text-slate-900 mt-2 whitespace-nowrap">₹{totalSalaries.toLocaleString('en-IN')}</h3>
               <p className="text-xs text-indigo-600 font-bold mt-1">{employees.length} Active Staff Members</p>
             </div>
 
-            <div className="glass-card p-6 rounded-3xl border-l-4 border-amber-500">
+            <div className="glass-card p-4 sm:p-6 rounded-2xl sm:rounded-3xl border-l-4 border-amber-500">
               <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">Store Operational Expenses</p>
-              <h3 className="text-3xl font-black text-slate-900 mt-2">₹{totalOperational.toLocaleString('en-IN')}</h3>
+              <h3 className="text-lg sm:text-3xl font-bold text-slate-900 mt-2 whitespace-nowrap">₹{totalOperational.toLocaleString('en-IN')}</h3>
               <p className="text-xs text-amber-600 font-bold mt-1">Utilities, Transport & RFID Tags</p>
             </div>
 
             <div className={`glass-card p-6 rounded-3xl text-white border-l-4 bg-gradient-to-br ${isLoss ? 'from-rose-900 to-slate-950 border-rose-400' : 'from-emerald-900 to-slate-950 border-emerald-400'}`}>
               <p className={`text-xs font-extrabold uppercase tracking-wider ${isLoss ? 'text-rose-300' : 'text-emerald-300'}`}>{isLoss ? 'NET MONTHLY LOSS' : 'NET MONTHLY PROFIT'}</p>
-              <h3 className="text-3xl font-black text-white mt-2">{isLoss ? '-' : ''}₹{Math.abs(netProfit).toLocaleString('en-IN')}</h3>
+              <h3 className="mt-2 whitespace-nowrap text-lg font-bold text-white sm:text-3xl">{isLoss ? '-' : ''}₹{Math.abs(netProfit).toLocaleString('en-IN')}</h3>
               <p className={`text-xs font-black mt-1 ${isLoss ? 'text-rose-300' : 'text-emerald-400'}`}>Margin: {profitMargin}%</p>
             </div>
           </div>
 
           {/* Best sellers (real orders) */}
-          <div className="glass-card rounded-3xl p-6 border border-slate-200">
+          <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200">
             <h3 className="text-xl font-extrabold text-slate-900 mb-4">Top Selling Products (last 30 days)</h3>
             {(sales?.topProducts || []).length === 0 ? (
               <p className="text-sm text-slate-500">No completed orders yet. Sales will appear here after customers check out.</p>
             ) : (
-              <table className="w-full text-left text-sm">
+              <div className="overflow-x-auto"><table className="w-full text-left text-sm">
                 <thead>
                   <tr className="text-xs uppercase text-slate-500 border-b border-slate-200">
                     <th className="py-2">Product</th><th className="py-2">Units sold</th><th className="py-2">Revenue</th><th className="py-2">Gross profit</th>
@@ -490,12 +500,12 @@ const InventoryPage = () => {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
           </div>
 
           {/* Employee Salary Roster Section */}
-          <div className="glass-card rounded-3xl p-6 border border-slate-200">
+          <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div>
                 <h3 className="text-xl font-extrabold text-slate-900 flex items-center space-x-2">
@@ -548,7 +558,7 @@ const InventoryPage = () => {
           </div>
 
           {/* Operational Expenses Breakdown */}
-          <div className="glass-card rounded-3xl p-6 border border-slate-200">
+          <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-200">
             <h3 className="text-xl font-extrabold text-slate-900 flex items-center space-x-2 mb-4">
               <Zap className="w-5 h-5 text-amber-600" />
               <span>Store Operational Expenses Log</span>

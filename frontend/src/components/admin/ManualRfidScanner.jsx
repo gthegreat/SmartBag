@@ -63,7 +63,7 @@ const ManualRfidScanner = ({ tags = [], onTagsChange }) => {
         onTagsChange([...tags, newTag]);
         setScanStatus({ type: 'success', message: `Hardware RFID Tag Scanned: ${newTag}` });
         playScanBeep();
-        toast.success(`⚡ RFID Scanned: ${newTag}`);
+        toast.success(`RFID Scanned: ${newTag}`);
       } else {
         setScanStatus({ type: 'warning', message: `Tag ${newTag} already present` });
       }
@@ -140,7 +140,7 @@ const ManualRfidScanner = ({ tags = [], onTagsChange }) => {
             ) : (
               <>
                 <Zap className="w-4 h-4 fill-current text-amber-300" />
-                <span>⚡ Simulate RFID Scan</span>
+                <span>Simulate RFID Scan</span>
               </>
             )}
           </button>
@@ -184,7 +184,7 @@ const ManualRfidScanner = ({ tags = [], onTagsChange }) => {
 
         {tags.length === 0 ? (
           <div className="border border-dashed border-slate-800 rounded-xl p-4 text-center text-xs text-slate-500">
-            No RFID tags attached yet. Use manual entry or click ⚡ <strong>Simulate RFID Scan</strong> above.
+            No RFID tags attached yet. Use manual entry or click <strong>Simulate RFID Scan</strong> above.
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">

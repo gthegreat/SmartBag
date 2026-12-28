@@ -1,18 +1,30 @@
 import React from 'react';
-import { Outlet, Link, useNavigate } from 'react-router-dom';
-import { Package, LogOut, User, Home, ShoppingBag, ScanLine, Wallet, Receipt } from 'lucide-react';
+import { Outlet, Link, NavLink, useNavigate } from 'react-router-dom';
+import { Package, LogOut, Home, ShoppingBag, ScanLine, Wallet, Receipt, MonitorSmartphone } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { initials } from '../utils/format';
+
+const desktopLink = ({ isActive }) =>
+  `text-sm font-medium px-3 py-2 rounded-lg transition-colors ${
+    isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+  }`;
+
+const tabLink = ({ isActive }) =>
+  `flex flex-1 flex-col items-center justify-center gap-0.5 pt-2 pb-1 text-[10px] font-medium transition-colors ${
+    isActive ? 'text-brand-600' : 'text-slate-500'
+  }`;
 
 /**
- * Layout for authenticated pages.
- * Includes a top navigation bar and a main content area.
+ * Layout for signed-in pages: a slim top bar and, for customers on phones,
+ * a bottom tab bar with a central Scan button.
  */
 const MainLayout = () => {
-  // Graceful fallback for useAuth if Context isn't fully ready yet
   const authContext = useAuth() || {};
   const { user = null, logout = () => {}, isAuthenticated = false } = authContext;
-  
   const navigate = useNavigate();
+
+  const isOwner = user?.role === 'admin' || user?.role === 'employee';
+  const isCustomer = user?.role === 'customer';
 
   const handleLogout = async () => {
     try {
@@ -24,162 +36,110 @@ const MainLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-smartbag-pattern flex flex-col relative overflow-x-hidden">
-      {/* Subtle Floating Light Ambient Glows */}
-      <div className="bg-ambient-glow">
-        <div className="ambient-blob-1"></div>
-        <div className="ambient-blob-2"></div>
-        <div className="ambient-blob-3"></div>
-      </div>
+    <div className="flex min-h-[100dvh] flex-col overflow-x-hidden">
+      {/* Top bar */}
+      <header className="glass-nav sticky top-0 z-40">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-6">
+            <Link to="/" className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-600 text-white">
+                <Package className="h-[18px] w-[18px]" />
+              </span>
+              <span className="text-[15px] font-semibold tracking-tight text-slate-900">Smart E-Bag</span>
+            </Link>
 
-      {/* Glassmorphism Top Navigation Bar */}
-      <nav className="glass-nav sticky top-0 z-40 border-b border-slate-200/80 shadow-xs transition-all">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
-            
-            {/* Left side: Brand & Navigation */}
-            <div className="flex items-center space-x-8">
-              <Link to="/" className="flex items-center space-x-2.5 group">
-                <div className="bg-brand-600 text-white p-2 rounded-xl shadow-md group-hover:scale-105 transition-transform">
-                  <Package className="h-5 w-5" />
+            {isAuthenticated && isCustomer && (
+              <nav className="hidden items-center gap-1 md:flex">
+                <NavLink to="/" end className={desktopLink}>Home</NavLink>
+                <NavLink to="/products" className={desktopLink}>Products</NavLink>
+                <NavLink to="/scan" className={desktopLink}>Scan bag</NavLink>
+                <NavLink to="/bag" className={desktopLink}>My bag</NavLink>
+                <NavLink to="/wallet" className={desktopLink}>Wallet</NavLink>
+                <NavLink to="/orders" className={desktopLink}>Orders</NavLink>
+                {import.meta.env.DEV && (
+                  <a
+                    href="/device-sim"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  >
+                    <MonitorSmartphone className="h-3.5 w-3.5" />
+                    Bag screen (demo)
+                  </a>
+                )}
+              </nav>
+            )}
+
+            {isAuthenticated && isOwner && (
+              <nav className="hidden md:flex">
+                <NavLink to="/inventory" className={desktopLink}>Shop dashboard</NavLink>
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isAuthenticated ? (
+              <>
+                <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-brand-600 text-[11px] font-semibold text-white">
+                    {initials(user?.name)}
+                  </span>
+                  <span className="hidden text-sm font-medium text-slate-700 sm:block">
+                    {user?.name?.replace(/\(.*?\)/g, '').trim() || 'Account'}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500 sm:hidden">
+                    {isOwner ? 'Owner' : 'Shopper'}
+                  </span>
                 </div>
-                <div className="flex flex-col">
-                  <span className="font-extrabold text-lg text-slate-900 tracking-tight leading-none">SmartClip</span>
-                  <span className="text-[10px] text-brand-600 font-bold uppercase tracking-wider">Autonomous Store</span>
-                </div>
+                <button
+                  onClick={handleLogout}
+                  className="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                  title="Log out"
+                  aria-label="Log out"
+                >
+                  <LogOut className="h-[18px] w-[18px]" />
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                Log in
               </Link>
-
-              {/* Nav Links */}
-              {isAuthenticated && (user?.role === 'admin' || user?.role === 'employee') && (
-                <Link
-                  to="/inventory"
-                  className="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 rounded-xl transition-colors border border-indigo-200"
-                >
-                  <span>🏪 Shop Dashboard (Stock, Sales, Profit)</span>
-                </Link>
-              )}
-              {isAuthenticated && user?.role === 'customer' && (
-                <div className="hidden md:flex items-center space-x-1">
-                  {import.meta.env.DEV && (
-                    <a
-                      href="/device-sim"
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 rounded-xl border border-emerald-200"
-                    >
-                      Show Bag QR (demo screen)
-                    </a>
-                  )}
-                  <Link
-                    to="/"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Home
-                  </Link>
-                  <Link
-                    to="/products"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Products Catalog
-                  </Link>
-                  <Link
-                    to="/scan"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Scan Bag
-                  </Link>
-                  <Link
-                    to="/bag"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Smart Bag
-                  </Link>
-                  <Link
-                    to="/wallet"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Digital Wallet
-                  </Link>
-                  <Link
-                    to="/orders"
-                    className="text-xs font-bold text-slate-700 hover:text-brand-600 px-3.5 py-2 rounded-xl hover:bg-slate-100/70 transition-colors"
-                  >
-                    Orders & Receipts
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            {/* Right side: User Info / Auth Actions */}
-            <div className="flex items-center space-x-4">
-              {isAuthenticated ? (
-                <>
-                  <div className="flex items-center space-x-2 text-sm text-slate-700 bg-white/70 px-3 py-1.5 rounded-xl border border-slate-200/60 shadow-2xs">
-                    <div className="bg-brand-600 p-1.5 rounded-lg text-white">
-                      <User className="h-4 w-4" />
-                    </div>
-                    <div className="hidden sm:flex flex-col text-left">
-                      <span className="font-bold text-xs text-slate-900">{user?.name || 'User'}</span>
-                      <span className={`text-[9px] font-extrabold uppercase tracking-wider ${
-                        user?.role === 'admin' ? 'text-purple-600' : 'text-slate-400'
-                      }`}>
-                        {user?.role || 'Customer'}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={handleLogout}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors"
-                    title="Logout"
-                  >
-                    <LogOut className="h-5 w-5" />
-                  </button>
-                </>
-              ) : (
-                <Link
-                  to="/login"
-                  className="text-xs font-bold bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl shadow-xs transition-colors"
-                >
-                  Log in
-                </Link>
-              )}
-            </div>
+            )}
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 pb-24 md:pb-8 z-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-20 pt-4 sm:px-6 md:pb-8 md:pt-6">
         <Outlet />
       </main>
 
-      {/* Phone bottom tab bar - the desktop nav links above are hidden below md */}
-      {isAuthenticated && user?.role === 'customer' && (
-        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 flex items-end justify-around px-2 pb-1">
-          {[
-            { to: '/', label: 'Home', Icon: Home },
-            { to: '/bag', label: 'My Bag', Icon: ShoppingBag },
-          ].map(({ to, label, Icon }) => (
-            <Link key={to} to={to} className="flex flex-col items-center py-2 px-3 text-[10px] font-bold text-slate-600">
-              <Icon className="h-5 w-5" />
-              {label}
-            </Link>
-          ))}
-          <Link to="/scan" className="flex flex-col items-center -mt-5 px-3 text-[10px] font-bold text-brand-600">
-            <span className="bg-brand-600 text-white p-3.5 rounded-full shadow-lg mb-0.5">
-              <ScanLine className="h-6 w-6" />
-            </span>
-            Scan
-          </Link>
-          {[
-            { to: '/wallet', label: 'Wallet', Icon: Wallet },
-            { to: '/orders', label: 'Orders', Icon: Receipt },
-          ].map(({ to, label, Icon }) => (
-            <Link key={to} to={to} className="flex flex-col items-center py-2 px-3 text-[10px] font-bold text-slate-600">
-              <Icon className="h-5 w-5" />
-              {label}
-            </Link>
-          ))}
+      {/* Phone tab bar (customers) */}
+      {isAuthenticated && isCustomer && (
+        <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+          <div className="mx-auto flex max-w-md items-end">
+            <NavLink to="/" end className={tabLink}>
+              <Home className="h-5 w-5" />
+              Home
+            </NavLink>
+            <NavLink to="/bag" className={tabLink}>
+              <ShoppingBag className="h-5 w-5" />
+              My bag
+            </NavLink>
+            <NavLink to="/scan" className="flex flex-1 flex-col items-center justify-center gap-0.5 pb-1 text-[10px] font-medium text-brand-700">
+              <span className="-mt-5 flex h-12 w-12 items-center justify-center rounded-full bg-brand-600 text-white shadow-lg ring-4 ring-white">
+                <ScanLine className="h-6 w-6" />
+              </span>
+              Scan
+            </NavLink>
+            <NavLink to="/wallet" className={tabLink}>
+              <Wallet className="h-5 w-5" />
+              Wallet
+            </NavLink>
+            <NavLink to="/orders" className={tabLink}>
+              <Receipt className="h-5 w-5" />
+              Orders
+            </NavLink>
+          </div>
         </nav>
       )}
     </div>

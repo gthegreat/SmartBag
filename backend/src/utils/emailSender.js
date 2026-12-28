@@ -40,7 +40,7 @@ export default async function sendEmail({ to, subject, html }) {
     }
 
     const info = await transporter.sendMail({
-      from: process.env.EMAIL_FROM || '"SmartClip Security" <auth@smartclip.app>',
+      from: process.env.EMAIL_FROM || '"Smart E-Bag Security" <auth@smartebag.com>',
       to,
       subject,
       html,
@@ -81,7 +81,7 @@ export function generateOTPEmailTemplate(name, otp) {
       <p style="color: #7f8c8d; font-size: 14px; line-height: 1.5;">If you did not request this OTP, please ignore this email or contact support if you have concerns.</p>
       
       <div style="margin-top: 40px; padding-top: 15px; border-top: 1px solid #eaeaea; text-align: center;">
-        <p style="color: #95a5a6; font-size: 13px; margin: 0;">Thank you,<br/><strong>The SmartClip Team</strong></p>
+        <p style="color: #95a5a6; font-size: 13px; margin: 0;">Thank you,<br/><strong>The Smart E-Bag Team</strong></p>
       </div>
     </div>
   `;

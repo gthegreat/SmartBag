@@ -48,7 +48,7 @@ const AddProductModal = ({ isOpen, onClose, onProductAdded }) => {
       };
 
       const newProduct = await createProduct(payload);
-      toast.success(`🎉 Product "${formData.name}" added successfully with ${formData.rfidTags.length} RFID tags!`);
+      toast.success(`Product "${formData.name}" added successfully with ${formData.rfidTags.length} RFID tags!`);
       if (onProductAdded) onProductAdded(newProduct);
       onClose();
     } catch (err) {
@@ -229,7 +229,7 @@ const AddProductModal = ({ isOpen, onClose, onProductAdded }) => {
             ></textarea>
           </div>
 
-          {/* 📡 Integrated Manual RFID Scanner Section */}
+          {/* Integrated Manual RFID Scanner Section */}
           <div>
             <label className="block text-xs font-extrabold text-gray-900 uppercase tracking-wider mb-2 flex items-center space-x-2">
               <Tag className="w-4 h-4 text-indigo-600" />

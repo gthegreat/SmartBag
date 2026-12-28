@@ -18,6 +18,9 @@ import deviceRoutes from './routes/device.routes.js';
 
 const app = express();
 
+// Behind a hosting proxy (Render/Railway): needed for rate limiting and secure cookies.
+app.set('trust proxy', 1);
+
 // ---- Security & parsing middleware ----
 app.use(helmet());
 app.use(
@@ -26,6 +29,8 @@ app.use(
     credentials: true,
   })
 );
+// Razorpay webhook needs the exact raw bytes to check its signature, so this MUST come before express.json
+app.use('/api/wallet/razorpay/webhook', express.raw({ type: '*/*', limit: '1mb' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
@@ -47,7 +52,7 @@ app.use('/api', globalLimiter);
 
 // ---- Health check ----
 app.get('/api/health', (req, res) => {
-  res.status(200).json({ success: true, message: 'SmartClip API is running' });
+  res.status(200).json({ success: true, message: 'Smart E-Bag API is running' });
 });
 
 // ---- Feature routes (mounted here as each module is built) ----

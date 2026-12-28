@@ -22,6 +22,10 @@ export const processRfidScan = async (bagId, rfidTag) => {
     throw new ApiError(404, 'No active shopping session found for this bag');
   }
 
+  if (session.paymentLockedUntil && session.paymentLockedUntil > new Date()) {
+    throw new ApiError(409, 'Payment in progress. Finish or cancel the payment before changing the bag.');
+  }
+
   // 2. Identify the product associated with this RFID tag
   const product = await Product.findOne({ rfidTags: rfidTag });
   if (!product) {

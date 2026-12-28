@@ -4,7 +4,7 @@ import { Loader2, CheckCircle2, XCircle } from 'lucide-react';
 import apiClient from '../services/apiClient';
 
 /**
- * Opened when a customer scans the QR code on a SmartClip.
+ * Opened when a customer scans the QR code on a Smart E-Bag.
  * Route is protected, so an unauthenticated phone is sent to login first and
  * returned here afterwards. Claims the one-time token, which starts the
  * shopping session and mirrors the account onto the bag.
@@ -39,7 +39,7 @@ export default function PairPage() {
       {state === 'pairing' && (
         <>
           <Loader2 className="w-12 h-12 mx-auto animate-spin text-brand-600" />
-          <h1 className="text-xl font-extrabold text-slate-900">Connecting to your SmartClip...</h1>
+          <h1 className="text-xl font-extrabold text-slate-900">Connecting to your Smart E-Bag...</h1>
         </>
       )}
       {state === 'done' && (

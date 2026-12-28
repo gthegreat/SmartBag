@@ -1,17 +1,12 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import {
-  registerUser,
-  loginUser,
-  googleAuthLogin,
-  verifyEmail,
-  resendOTP,
   logoutUser,
   getMe,
   verifyPhoneOTP,
   verifyEmailOTP,
   devLogin
-} from '../services/authService.js';
+} from "../services/authService.js";
 
 
 // Create the AuthContext
@@ -52,89 +47,7 @@ export const AuthProvider = ({ children }) => {
     checkAuth();
   }, [refreshUser]);
 
-  /**
-   * Logs in a user.
-   * @param {string} email - User's email.
-   * @param {string} password - User's password.
-   * @returns {Promise<Object>} The response from the login API call.
-   */
-  const login = async (email, password) => {
-    try {
-      const response = await loginUser({ email, password });
-      setUser(response?.user || response);
-      setIsAuthenticated(true);
-      toast.success('Logged in successfully!');
-      return response;
-    } catch (error) {
-      toast.error(error.message || 'Login failed');
-      throw error;
-    }
-  };
 
-  /**
-   * Registers a new user.
-   * @param {Object} data - Registration data.
-   * @returns {Promise<Object>} The response from the register API call.
-   */
-  const register = async (data) => {
-    try {
-      const response = await registerUser(data);
-      toast.success('Registration successful! Please verify your email.');
-      return response;
-    } catch (error) {
-      toast.error(error.message || 'Registration failed');
-      throw error;
-    }
-  };
-
-  /**
-   * Logs in a user with Google.
-   * @param {Object} googleData - Data received from Google auth.
-   * @returns {Promise<Object>} The response from the Google login API call.
-   */
-  const loginWithGoogle = async (googleData) => {
-    try {
-      const response = await googleAuthLogin(googleData);
-      setUser(response?.user || response);
-      setIsAuthenticated(true);
-      toast.success('Logged in with Google successfully!');
-      return response;
-    } catch (error) {
-      toast.error(error.message || 'Google login failed');
-      throw error;
-    }
-  };
-
-  /**
-   * Verifies the user's email.
-   * Supports both verifyUserEmail(otp) and verifyUserEmail(email, otp).
-   */
-  const verifyUserEmail = async (emailOrOtp, otpParam) => {
-    try {
-      const otp = otpParam || emailOrOtp;
-      const response = await verifyEmail(otp);
-      await refreshUser(); // Refresh user to get updated verification status
-      return response;
-    } catch (error) {
-      toast.error(error.message || 'Email verification failed');
-      throw error;
-    }
-  };
-
-  /**
-   * Resends the verification OTP.
-   * @returns {Promise<Object>} The response from the resend OTP API call.
-   */
-  const resendVerificationOTP = async () => {
-    try {
-      const response = await resendOTP();
-      toast.success('OTP resent successfully!');
-      return response;
-    } catch (error) {
-      toast.error(error.message || 'Failed to resend OTP');
-      throw error;
-    }
-  };
 
   /**
    * Logs out the current user.
@@ -200,14 +113,9 @@ export const AuthProvider = ({ children }) => {
     user,
     isAuthenticated,
     isLoading,
-    login,
     loginWithPhoneOTP,
     loginWithDevPhone,
     loginWithEmailOTP,
-    register,
-    loginWithGoogle,
-    verifyUserEmail,
-    resendVerificationOTP,
     logout,
     refreshUser
   };

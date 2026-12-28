@@ -1,6 +1,6 @@
 # 🛒 Smart E-Bag — Living Handoff & Architecture Document
 
-> **Start with `PROBLEM_STATEMENT.md`** (idea, status, work plan). Also: `PROJECT_STATUS_REPORT.md` (team report), `DATABASE_ARCHITECTURE.md` (schemas).  
+> **Start with `PROBLEM_STATEMENT.md`** (idea, status, work plan). Also: `DATABASE_ARCHITECTURE.md` (schemas).  
 > **Document Status**: Active / Living Document  
 > **Last Updated**: October 4, 2026  
 > **System Architecture**: Node.js + Express + MongoDB + Socket.io + React + Vite + Tailwind CSS + IoT RFID Integration  
@@ -66,7 +66,7 @@ The system connects three core client roles into a unified real-time ecosystem:
 ### Key Modules Implemented:
 1. **Authentication & Role Authorization (`auth.service.js`)**:
    - Supports roles: `customer`, `admin`, `employee`.
-   - Dynamic OTP by default; **temporary demo mode** `DEMO_OTP=123456` in `.env` accepts a fixed code (never in production). Legacy fixed password `12345678` still accepted for email/password login - remove before production.
+   - Dynamic OTP by default; **temporary demo mode** `DEMO_OTP=123456` in `.env` accepts a fixed code (never in production). The old email/password login (and its `12345678` fallback) has been removed.
    - Dynamic user auto-provisioning for testing.
    - Protected routes in frontend (`ProtectedRoute.jsx`) and backend (`authorize('admin', 'employee')`).
 
@@ -111,8 +111,6 @@ cd frontend && npm run dev
 ### API Endpoint Summary:
 | Method | Endpoint | Auth Required | Description |
 |---|---|---|---|
-| `POST` | `/api/auth/register` | Public | Register user with role (`customer`, `admin`, `employee`) |
-| `POST` | `/api/auth/login` | Public | Log in user and generate JWT tokens |
 | `GET` | `/api/products` | Public | Fetch products with category search & pagination |
 | `POST` | `/api/products` | Admin / Employee | Create product with attached RFID tags |
 | `POST` | `/api/rfid/start-session` | Protected | Link customer user account to Smart Bag ID |
@@ -120,10 +118,19 @@ cd frontend && npm run dev
 | `POST` | `/api/rfid/simulate-scan` | Protected | Customer simulates a scan on own active bag |
 | `POST` | `/api/devices/pairing` | Device | Get fresh login QR (`force:true` = reset bag) |
 | `GET` | `/api/devices/pairing/:token` | Device | Poll QR scan status |
+| `GET` | `/api/checkout/orders/:id/invoice` | Protected | Download the invoice as a PDF |
+| `POST` | `/api/checkout/razorpay/order` | Protected | Option 2: Razorpay order for the bag total (freezes the cart) |
+| `POST` | `/api/checkout/razorpay/verify` | Protected | Verify payment, create order + invoice, end session |
+| `POST` | `/api/checkout/razorpay/cancel` | Protected | Popup closed: unfreeze the cart |
+| `POST` | `/api/wallet/razorpay/order` | Protected | Create a Razorpay order + pending top-up entry |
+| `POST` | `/api/wallet/razorpay/verify` | Protected | Verify payment signature, credit wallet (idempotent) |
+| `POST` | `/api/wallet/razorpay/webhook` | Razorpay signature | Backup credit if the browser closed early |
 | `POST` | `/api/devices/pair` | Protected | Phone claims scanned QR, starts session |
 | `POST` | `/api/devices/logoff` | Protected | Shopper leaves an empty bag; bag freed, device shows new QR |
 | `GET` | `/api/devices/state` | Device | idle / in-use (+ shopper name, total, balance) for firmware |
 | `GET` | `/api/rfid/active-session` | Protected | Live session + wallet totals (restores `/bag` after a scan) |
+| `GET` | `/api/admin/orders` | Admin / Employee | Every order in the store (owner view) |
+| `GET` | `/api/admin/orders/:id/invoice` | Admin / Employee | Owner downloads any invoice PDF |
 | `GET` | `/api/admin/sales-summary` | Admin / Employee | Real sales, COGS, gross profit, top products (last N days) |
 | `POST` | `/api/devices` | Admin | Register a bag, returns secret once |
 | `POST` | `/api/checkout/process` | Protected | Perform autonomous wallet payment |
@@ -147,6 +154,13 @@ To further elevate the Smart E-Bag application for commercial deployment, the fo
 
 ## 6. Open Items / Status (updated Oct 4, 2026)
 
+- **Oct 6 (phone UI redesign)**: every customer page fits one 390x844 screen, single teal accent, no emojis, new shell + shared `utils/format.js` and `.card/.btn-*` styles; product lists no longer capped at 10. Restart the Vite dev server after pulling (Tailwind config).
+- **Oct 4 (auto QR address)**: `PUBLIC_APP_URL=auto` detects the laptop's current LAN IP per QR (works on home/college Wi-Fi and hotspots); `/device-sim` shows the phone address.
+- **Oct 4 (demo products)**: 10 cheap products added (`data/extraProducts.js`, `scripts/addExtraProducts.js`); scan buttons list all products; red insufficient-balance messages on phone and bag screen. NOTE: `npm run seed` deletes ALL products - never run it on the shared Atlas database.
+- **Oct 4 (orders visibility)**: customers see only their own orders; owner has an All Orders tab (`GET /api/admin/orders`, owner invoice download); login no longer pre-fills a shared phone.
+- **Oct 4 (PDF invoice)**: `GET /api/checkout/orders/:id/invoice` returns the invoice as a PDF (pdfkit); download buttons on Orders and on the post-payment receipt.
+- **Oct 4 (two payment options)**: checkout offers 1) autonomous wallet payment or 2) Razorpay (UPI/card/net banking, wallet untouched), cart frozen during a Razorpay payment, shared `finalizeOrder`. Exit-gate still wallet-only.
+- **Oct 4 (Razorpay)**: wallet top-ups now go through Razorpay (test keys) with server-side signature verification, idempotent credit and a webhook backup; free `/wallet/topup` closed. Open: add the webhook in the Razorpay dashboard once the backend has a public URL; refunds; live keys + KYC.
 - **Oct 4 (Atlas)**: database moved to MongoDB Atlas for shared live data (see README). Open: allow teammates' IPs in Atlas Network Access, rotate the DB password after the demo, remove `0.0.0.0/0` afterwards.
 - **Oct 4 (demo screen)**: `/device-sim` is zero-setup in dev (`POST /api/devices/dev-bootstrap`, `BAG-DEMO`) - laptop shows the QR like the OLED will, phone scans it. Remove the endpoint with `DEV_LOGIN`.
 - **Oct 4 (session logout)**: `endSession()` frees the bag after checkout / empty exit / log off / idle / reset, emits `session_ended`, device shows a new QR for the next shopper. Checkout + exit gate now verify session ownership; manual bag-ID start is dev-only. Done: "close the session on the device". Still open: real firmware, gateway, exit-gate hardware.
@@ -158,4 +172,8 @@ To further elevate the Smart E-Bag application for commercial deployment, the fo
 - **Needs your setup**: delivery credentials in `backend/.env` (`SMTP_USER`/`SMTP_PASS` for a Gmail app password, and/or `TWOFACTOR_API_KEY`) - without one, no OTP can be delivered and phone login cannot complete. Windows firewall may need an inbound rule for TCP 5173 for phone testing.
 - **TEMPORARY dev login**: `POST /api/auth/dev-login` + a dashed button on the customer login tab (dev server only), gated by `DEV_LOGIN=true`. Lets a phone log in with just a phone number until OTP delivery is configured. Remove it (see README) before any real deployment.
 - **Phone testing**: open `https://<laptop-ip>:5173` (accept the self-signed certificate warning once), log in, then use **Scan Bag**.
-- **Not done yet**: ESP32 firmware for OLED/QR (contract is in the hardware guide), Razorpay top-ups, admin device-status view, charge-on-"Finish" vs exit-gate decision (both exist today), removal of the `12345678` fallback password.
+- **Oct 24**: ESP32 OLED QR firmware (PN532 HW-147 on I2C, button GPIO32) added (`firmware/smart_ebag_bag`, wiring in HARDWARE_GUIDE section 6), untested on hardware.
+- **Dec 24 (firmware v2)**: sketch rewritten for the built board: buzzer + LED feedback, second button (TAG READER mode to read real tag UIDs), a tag must leave the reader before it can toggle again, Wi-Fi/PN532 retry instead of freezing, shows the added/removed product name. Not compiled or flashed yet; buzzer/LED/button2 pins (GPIO25/26/33) are assumed - verify against the perfboard. Details in `HARDWARE_GUIDE.md` section 6.
+- **Dec 24 (cleanup)**: removed the unused email/password sign-up, Google login, email-verify/resend routes (backend, `AuthContext`, `authService.js`, Register/VerifyEmail pages), `optionalAuth`, `validate.middleware.js`, an unused distance helper, `frontend/dist`, and four redundant docs. Customer (phone OTP) and owner (email OTP) logins are untouched. The old files are backed up in `Downloads/smart-ebag-removed/`.
+- **Dec 24 (database)**: the Atlas cluster no longer exists (DNS `ENOTFOUND`), so `backend/.env` now uses local MongoDB `mongodb://localhost:27017/smart_ebag_dev` (re-seeded 16 products; bag `BAG-ESP01` re-registered, new secret put in the sketch). To share data again, create a new Atlas cluster and set `MONGO_URI`.
+- **Not done yet**: exit-gate hardware (OLED firmware now exists), Razorpay top-ups, admin device-status view, charge-on-"Finish" vs exit-gate decision (both exist today).

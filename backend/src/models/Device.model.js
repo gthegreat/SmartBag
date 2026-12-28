@@ -1,6 +1,6 @@
 import mongoose, { Schema } from 'mongoose';
 
-// A physical clip-on SmartClip unit (ESP32 + RFID + OLED).
+// A physical clip-on Smart E-Bag unit (ESP32 + RFID + OLED).
 // The device proves who it is with a secret key; only a hash is stored,
 // so a database leak does not expose working device credentials.
 const deviceSchema = new Schema(

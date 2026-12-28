@@ -39,7 +39,10 @@ const shoppingSessionSchema = new Schema(
     totalAmount: {
       type: Number,
       default: 0
-    }
+    },
+    // While a Razorpay payment for this bag is open the cart is frozen, so the
+    // amount the customer pays always matches what is in the bag.
+    paymentLockedUntil: { type: Date }
   },
   {
     timestamps: true

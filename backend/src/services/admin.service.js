@@ -82,6 +82,17 @@ export const getSalesSummary = async (days = 30) => {
   };
 };
 
+/**
+ * Owner view: every purchase in the store, newest first, with who bought it and on which bag.
+ */
+export const getAllOrders = async (limit = 200) => {
+  return Order.find()
+    .sort({ createdAt: -1 })
+    .limit(limit)
+    .populate('user', 'name phone email')
+    .lean();
+};
+
 export const getActiveSessions = async () => {
   return await ShoppingSession.find({ status: 'active' })
     .populate('user', 'name email')

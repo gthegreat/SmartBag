@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { adminService } from '../services/adminService';
 import { DollarSign, ShoppingBag, Store, Users, RefreshCw, Loader2, ShieldCheck, AlertCircle, Plus, Radio } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { inr } from '../utils/format';
 import AddProductModal from '../components/admin/AddProductModal';
 
 import { connectSocket } from '../services/socketClient';
 
-const AdminDashboardPage = () => {
+// `embedded` = shown as a tab inside the shop dashboard, which already has the page title and actions
+const AdminDashboardPage = ({ embedded = false }) => {
   const [analytics, setAnalytics] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,9 +37,9 @@ const AdminDashboardPage = () => {
     // Subscribe to Socket.io security alerts
     const socket = connectSocket();
     const handleSecurityAlert = (data) => {
-      console.log('🚨 SECURITY ALARM TRIGGERED:', data);
+      console.log('SECURITY ALARM TRIGGERED:', data);
       setSecurityAlert(data);
-      toast.error(`🚨 SECURITY ALERT: Bag ${data.bagId} exit attempt with insufficient funds!`, { duration: 8000 });
+      toast.error(`SECURITY ALERT: Bag ${data.bagId} exit attempt with insufficient funds!`, { duration: 8000 });
       if ('speechSynthesis' in window) {
         const msg = new SpeechSynthesisUtterance(`Security Alarm! Bag ${data.bagId} attempting exit with unpaid items!`);
         window.speechSynthesis.speak(msg);
@@ -59,8 +61,9 @@ const AdminDashboardPage = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8">
-      {/* Title & Actions */}
+    <div className="mx-auto max-w-6xl space-y-5 sm:space-y-8">
+      {/* Title & Actions (hidden when shown as a tab inside the shop dashboard) */}
+      {!embedded && (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2">
@@ -92,8 +95,9 @@ const AdminDashboardPage = () => {
           </button>
         </div>
       </div>
+      )}
 
-      {/* 🚨 Security Anti-Theft Alarm Banner */}
+      {/* Security Anti-Theft Alarm Banner */}
       {securityAlert && (
         <div className="bg-rose-600 text-white p-6 rounded-2xl shadow-xl border-2 border-rose-700 animate-pulse flex items-start justify-between">
           <div className="flex items-start space-x-4">
@@ -102,7 +106,7 @@ const AdminDashboardPage = () => {
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="text-xl font-extrabold uppercase tracking-wide">🚨 SECURITY ALARM: Unpaid Items Store Exit Gate Alert</h3>
+                <h3 className="text-xl font-extrabold uppercase tracking-wide">SECURITY ALARM: Unpaid Items Store Exit Gate Alert</h3>
                 <span className="bg-white text-rose-700 text-xs font-bold px-2.5 py-0.5 rounded-full font-mono">GATE #1</span>
               </div>
               <p className="text-rose-100 text-sm mt-1">
@@ -123,55 +127,55 @@ const AdminDashboardPage = () => {
       )}
 
       {/* Analytics Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+      <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
             <p className="text-xs text-gray-500 font-medium">Total Store Revenue</p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">₹{analytics?.totalRevenue?.toFixed(2) || '0.00'}</h3>
+            <h3 className="mt-1 text-lg font-bold text-gray-900 sm:text-2xl">{inr(analytics?.totalRevenue)}</h3>
             <p className="text-xs text-emerald-600 mt-1 font-medium">{analytics?.totalOrders || 0} completed orders</p>
           </div>
-          <div className="bg-emerald-100 text-emerald-600 p-3 rounded-xl">
+          <div className="hidden sm:block bg-emerald-100 text-emerald-600 p-3 rounded-xl">
             <DollarSign className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
             <p className="text-xs text-gray-500 font-medium">Active Shopping Bags</p>
-            <h3 className="text-2xl font-extrabold text-brand-600 mt-1">{analytics?.activeSessions || 0}</h3>
+            <h3 className="text-xl sm:text-2xl font-bold text-brand-600 mt-1">{analytics?.activeSessions || 0}</h3>
             <p className="text-xs text-gray-400 mt-1">In-store live sessions</p>
           </div>
-          <div className="bg-brand-100 text-brand-600 p-3 rounded-xl">
+          <div className="hidden sm:block bg-brand-100 text-brand-600 p-3 rounded-xl">
             <ShoppingBag className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
             <p className="text-xs text-gray-500 font-medium">Products Catalog</p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">{analytics?.totalProducts || 0}</h3>
+            <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">{analytics?.totalProducts || 0}</h3>
             <p className="text-xs text-gray-400 mt-1">Tagged items in stock</p>
           </div>
-          <div className="bg-blue-100 text-blue-600 p-3 rounded-xl">
+          <div className="hidden sm:block bg-blue-100 text-blue-600 p-3 rounded-xl">
             <Store className="w-6 h-6" />
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+        <div className="bg-white p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
           <div>
             <p className="text-xs text-gray-500 font-medium">Registered Customers</p>
-            <h3 className="text-2xl font-extrabold text-gray-900 mt-1">{analytics?.totalUsers || 0}</h3>
+            <h3 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1">{analytics?.totalUsers || 0}</h3>
             <p className="text-xs text-gray-400 mt-1">Verified user accounts</p>
           </div>
-          <div className="bg-purple-100 text-purple-600 p-3 rounded-xl">
+          <div className="hidden sm:block bg-purple-100 text-purple-600 p-3 rounded-xl">
             <Users className="w-6 h-6" />
           </div>
         </div>
       </div>
 
-      {/* 📊 Store Executive Analytics Visual Chart (Store Owner Value-Add) */}
+      {/* Store Executive Analytics Visual Chart (Store Owner Value-Add) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 glass-card p-6 rounded-2xl shadow-sm border border-slate-200/80">
+        <div className="lg:col-span-8 glass-card p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80">
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-base font-extrabold text-slate-900">Today's Hourly Revenue Trend</h3>
@@ -215,8 +219,8 @@ const AdminDashboardPage = () => {
           </div>
         </div>
 
-        {/* 🏬 Multi-Gate Security Gate Status Console */}
-        <div className="lg:col-span-4 glass-card p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+        {/* Multi-Gate Security Gate Status Console */}
+        <div className="lg:col-span-4 glass-card p-4 sm:p-6 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
           <h3 className="text-base font-extrabold text-slate-900">Store Exit Gate Security</h3>
           <p className="text-xs text-slate-400">Monitoring store entrance & exit geofence sensors</p>
 
@@ -312,7 +316,7 @@ const AdminDashboardPage = () => {
         )}
       </div>
 
-      {/* 🏷️ Product Addition & RFID Tag Scanner Quick Action Panel */}
+      {/* Product Addition & RFID Tag Scanner Quick Action Panel */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-xl border border-indigo-900/50 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-1">
           <div className="flex items-center space-x-2">
